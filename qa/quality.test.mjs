@@ -222,7 +222,9 @@ test('desktop sidebar can be collapsed and expanded with an accessible toggle', 
 })
 
 test('global search finds records, supports keyboard selection, and respects role access', async () => {
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   await visit('/')
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".global-search-mobile-trigger")).display'), 'none', 'desktop should show only the search field')
   await pressKey('k', 'KeyK', 75, 2)
   await waitFor('document.activeElement?.getAttribute("aria-label") === "Search anything"', 'keyboard opening global search')
   await fill('input[aria-label="Search anything"]', 'Amara Okafor')

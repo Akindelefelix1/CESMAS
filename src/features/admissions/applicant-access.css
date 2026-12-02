@@ -1,0 +1,54 @@
+.public-access{min-height:100vh;background:#f6f8fc;color:#202534;display:flex;flex-direction:column;--surface:#fff;--bg:#f6f8fc;--ink:#202534;--border:#e4e8f0;--muted:#778196}
+.public-access-header{height:66px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,5vw,68px);background:#fff;border-bottom:1px solid #e8ebf2}
+.public-access-header>span{color:#78839b;font-size:9px;font-weight:700;letter-spacing:.9px;text-transform:uppercase}
+.public-access-brand{display:flex;align-items:center;gap:9px;color:#1e2940;text-decoration:none}
+.public-access-brand>span{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:#4169e1;color:#fff}
+.public-access-brand>b{display:flex;flex-direction:column;font-size:14px;line-height:1;font-weight:800;letter-spacing:-.4px}
+.public-access-brand small{margin-top:4px;color:#71809d;font-size:7px;letter-spacing:1.4px}
+.public-access-content{width:min(1060px,calc(100% - 36px));margin:42px auto;flex:1;display:grid;place-items:center}
+.public-access-footer{padding:16px 24px;text-align:center;border-top:1px solid #e8ebf2;color:#8a94a8;font-size:9px;background:#fff}
+.public-application-layout{width:100%;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:start;gap:28px}
+.public-application-intro{padding:24px 10px}
+.public-eyebrow{color:#4b67ca;font-size:8px;font-weight:700;letter-spacing:1px}
+.public-application-intro h1,.applicant-login-card h1{margin:10px 0 9px;color:#1d2638;font:700 25px Manrope,sans-serif;letter-spacing:-.6px}
+.public-application-intro>p,.applicant-login-card>p{margin:0;color:#737f96;font-size:11px;line-height:1.7}
+.public-cycle-card{display:grid;gap:0;margin-top:25px;padding:4px 16px;border:1px solid #e5e9f2;border-radius:10px;background:#fff}
+.public-cycle-card>div{display:flex;flex-direction:column;gap:5px;padding:12px 0;border-bottom:1px solid #edf0f5}
+.public-cycle-card>div:last-child{border:0}
+.public-cycle-card span{color:#8a94a8;font-size:7.5px;font-weight:700;letter-spacing:.7px}
+.public-cycle-card b{color:#354057;font-size:10px}
+.public-security-note{display:flex;align-items:flex-start;gap:8px;margin-top:16px;color:#7b869b;font-size:9px;line-height:1.5}
+.public-security-note svg{flex:none;color:#6d7eae}
+.public-form-card,.applicant-login-card,.public-message-card{width:100%;padding:24px;border:1px solid #e6eaf2;border-radius:12px;background:#fff;box-shadow:0 12px 35px #2436570d}
+.public-form-heading{display:flex;align-items:center;gap:11px;margin-bottom:18px}
+.public-form-icon{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:9px;background:#edf2ff;color:#4968cf}
+.public-form-heading h2{margin:0;color:#202a3d;font:700 13px Manrope,sans-serif}
+.public-form-heading p{margin:4px 0 0;color:#7b869b;font-size:9px}
+.public-form-card form,.applicant-login-card form{display:grid;gap:12px}
+.public-form-card label,.applicant-login-card label{display:flex;flex-direction:column;gap:6px;color:#4d586e;font-size:9px;font-weight:600;min-width:0}
+.public-form-card input,.public-form-card select,.applicant-login-card input{width:100%;height:36px;min-width:0;padding:0 10px;border:1px solid #dfe4ed;border-radius:6px;background:#fff;color:#263248;font-size:10px}
+.public-form-card input:focus,.public-form-card select:focus,.applicant-login-card input:focus{border-color:#7e96ed;outline:3px solid #e7edff}
+.public-form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.public-submit{width:100%;justify-content:center;margin-top:3px}
+.public-form-footnote{margin:2px 0 0;color:#818ba0;text-align:center;font-size:9px}
+.public-form-footnote a{color:#4164d0;font-weight:700;text-decoration:none}
+.public-form-footnote a:hover{text-decoration:underline}
+.public-form-error{padding:9px 10px;border:1px solid #f0c9c5;border-radius:6px;background:#fff4f2;color:#a64236;font-size:9px;line-height:1.5}
+.public-success-message{display:flex;align-items:center;gap:7px;margin:15px 0 17px;padding:10px;border:1px solid #cde9dc;border-radius:7px;background:#f0faf5;color:#26724f;font-size:9px}
+.public-success-message svg{flex:none}
+.applicant-login-card{width:min(420px,100%);padding:30px}
+.applicant-login-card>.public-form-icon{margin-bottom:18px}
+.applicant-login-card h1{font-size:23px}
+.applicant-login-card>p{margin-bottom:20px}
+.public-input-wrap{height:37px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid #dfe4ed;border-radius:6px;background:#fff;color:#8b96aa}
+.public-input-wrap:focus-within{border-color:#7e96ed;outline:3px solid #e7edff}
+.public-input-wrap input{height:33px;padding:0;border:0;outline:0!important;background:transparent}
+.public-back-link{display:flex;align-items:center;justify-content:center;gap:5px;margin:13px auto 0;padding:5px;border:0;background:transparent;color:#748098;font-size:9px}
+.public-back-link:hover{color:#3657bf}
+.public-message-card{max-width:460px;text-align:center;padding:34px}
+.public-message-card .public-state-icon{width:44px;height:44px;display:grid;place-items:center;margin:0 auto 15px;border-radius:12px;background:#edf2ff;color:#4968cf}
+.public-message-card h1{margin:0 0 8px;color:#202a3d;font:700 19px Manrope,sans-serif}
+.public-message-card p{margin:0 auto 18px;max-width:340px;color:#7b869b;font-size:10px;line-height:1.65}
+.public-message-card .button{margin:auto}
+@media(max-width:800px){.public-access-content{margin:25px auto}.public-application-layout{grid-template-columns:1fr;gap:12px}.public-application-intro{padding:8px 4px}.public-cycle-card{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:15px;padding:0 12px}.public-cycle-card>div{border:0;padding:11px 0}.public-security-note{margin-top:10px}}
+@media(max-width:540px){.public-access-header{height:56px;padding:0 14px}.public-access-header>span{font-size:7px}.public-access-content{width:calc(100% - 24px);margin:15px auto}.public-application-intro h1{font-size:21px}.public-application-intro>p{font-size:10px}.public-cycle-card{grid-template-columns:1fr;gap:0;padding:2px 12px}.public-cycle-card>div{padding:9px 0;border-bottom:1px solid #edf0f5}.public-form-card{padding:17px 14px}.public-form-row{grid-template-columns:1fr;gap:12px}.applicant-login-card{padding:23px 18px}.public-message-card{padding:26px 18px}}
