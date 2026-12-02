@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: cephas-highered
+    name: cesmas
     runtime: static
     buildCommand: npm install && npm run build
     staticPublishPath: dist
