@@ -221,6 +221,35 @@ test('desktop sidebar can be collapsed and expanded with an accessible toggle', 
   await send('Emulation.clearDeviceMetricsOverride')
 })
 
+test('global search finds records, supports keyboard selection, and respects role access', async () => {
+  await visit('/')
+  await pressKey('k', 'KeyK', 75, 2)
+  await waitFor('document.activeElement?.getAttribute("aria-label") === "Search anything"', 'keyboard opening global search')
+  await fill('input[aria-label="Search anything"]', 'Amara Okafor')
+  await waitFor('document.querySelectorAll(".global-search-result").length > 0', 'search results for a student record')
+  assert.equal(await evaluate('document.querySelector(".global-search-result")?.innerText.includes("CHU/24/0381")'), true, 'student match should include the matching student ID')
+  await pressKey('Enter', 'Enter', 13)
+  await waitFor('window.location.pathname === "/students/CHU-24-0381"', 'keyboard opening the selected student')
+  await waitFor('document.querySelector("h1")?.innerText === "Amara Okafor"', 'student profile content after search navigation')
+  assert.equal(await evaluate('document.querySelector("h1")?.innerText'), 'Amara Okafor', 'search selection should open the student profile')
+
+  await visit('/')
+  await fill('select[aria-label="Preview role"]', 'Student')
+  await pressKey('k', 'KeyK', 75, 2)
+  await waitFor('document.activeElement?.getAttribute("aria-label") === "Search anything"', 'student role search focus')
+  await fill('input[aria-label="Search anything"]', 'Finance')
+  await waitFor('document.body.innerText.includes("No results found")', 'role-filtered finance search')
+  assert.equal(await evaluate('Array.from(document.querySelectorAll(".global-search-result")).some((item) => item.innerText.includes("Finance"))'), false, 'student search should not show restricted finance results')
+
+  await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true })
+  await visit('/')
+  await evaluate('document.querySelector(".global-search-mobile-trigger")?.click()')
+  await waitFor('document.querySelector(".global-search").classList.contains("is-open") && getComputedStyle(document.querySelector(".global-search-field input")).display !== "none"', 'mobile search opening')
+  await fill('input[aria-label="Search anything"]', 'Calendar')
+  assert.equal(await evaluate('document.querySelectorAll(".global-search-result").length > 0'), true, 'mobile search should return results')
+  await send('Emulation.clearDeviceMetricsOverride')
+})
+
 test('student, admissions, finance, and administration flows update their local records', async () => {
   await visit('/students')
   await clickButton('Add student')
