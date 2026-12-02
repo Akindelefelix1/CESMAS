@@ -1,0 +1,186 @@
+import type { ReactNode } from 'react'
+import { ArrowRight, ArrowUpRight, BadgeCheck, BookOpen, Building2, CalendarDays, Check, ClipboardList, CreditCard, FileCheck2, FlaskConical, GraduationCap, Library, MessageCircle, ShieldCheck, Users, Wallet } from 'lucide-react'
+import { transactions } from '@/mocks/data'
+import type { Role } from '@/types'
+import { PageHeading } from '@/shared/PageHeading'
+import './role-dashboard.css'
+
+type MetricData = { label: string; value: string; note: string; tone: string; icon: ReactNode }
+type DashboardLink = { label: string; description: string; path: string; icon: ReactNode }
+type QueueItem = { title: string; detail: string; count: string; path: string }
+type OperationsProfile = { eyebrow: string; title: string; description: string; metrics: MetricData[]; queueTitle: string; items: QueueItem[]; links: DashboardLink[]; spotlightTitle: string; spotlight: string }
+
+function MetricCard({ metric }: { metric: MetricData }) {
+  return <div className="metric-card"><div className="metric-top"><span>{metric.label}</span><i className={`metric-icon ${metric.tone}`}>{metric.icon}</i></div><div className="metric-value">{metric.value}</div><div className="metric-foot"><span>{metric.note}</span></div></div>
+}
+
+function QuickLinks({ links, onNavigate }: { links: DashboardLink[]; onNavigate: (path: string) => void }) {
+  return <div className="role-quick-links">{links.map((link) => <button className="role-quick-link" key={link.path} onClick={() => onNavigate(link.path)}><i>{link.icon}</i><span><b>{link.label}</b><small>{link.description}</small></span><ArrowRight size={15}/></button>)}</div>
+}
+
+function Queue({ title, items, onNavigate }: { title: string; items: QueueItem[]; onNavigate: (path: string) => void }) {
+  return <section className="card role-queue"><div className="card-head"><div><h2>{title}</h2><p>Priority work for your role</p></div></div>{items.map((item) => <button className="attention-row" key={item.title} onClick={() => onNavigate(item.path)}><i><ClipboardList size={15}/></i><span><b>{item.title}</b><small>{item.detail}</small></span><strong>{item.count}</strong><ArrowRight size={15}/></button>)}</section>
+}
+
+const operationsProfiles: Partial<Record<Role, OperationsProfile>> = {
+  Registrar: {
+    eyebrow: 'REGISTRY WORKSPACE', title: 'Registrar overview', description: 'Admissions, registration and academic records that need registry attention.',
+    metrics: [{ label: 'Applications received', value: '2,840', note: '2026/2027 cycle', tone: 'blue', icon: <Users size={16}/> }, { label: 'Awaiting review', value: '128', note: 'across admission stages', tone: 'amber', icon: <ClipboardList size={16}/> }, { label: 'Registration complete', value: '14,208', note: '77% of enrolled students', tone: 'green', icon: <Check size={16}/> }, { label: 'Result batches', value: '18', note: 'awaiting approval', tone: 'purple', icon: <FileCheck2 size={16}/> }],
+    queueTitle: 'Registry work queue', items: [{ title: 'Applications awaiting review', detail: 'Verify documents and record admission decisions', count: '12', path: '/admissions' }, { title: 'Registration exceptions', detail: 'Adviser review required', count: '38', path: '/registration' }, { title: 'Result batches for approval', detail: 'Department submissions', count: '18', path: '/results' }],
+    links: [{ label: 'Admissions', description: 'Review applicant decisions', path: '/admissions', icon: <Users size={17}/> }, { label: 'Student records', description: 'Find and update student details', path: '/students', icon: <GraduationCap size={17}/> }, { label: 'Academic calendar', description: 'Review dates and deadlines', path: '/calendar', icon: <CalendarDays size={17}/> }],
+    spotlightTitle: 'Next registry milestone', spotlight: 'Course registration closes today at 5:00 PM. Review outstanding exceptions before the deadline.',
+  },
+  'Vice Chancellor': {
+    eyebrow: 'EXECUTIVE VIEW', title: 'University at a glance', description: 'Institution-wide performance, current priorities and decisions requiring executive attention.',
+    metrics: [{ label: 'Total students', value: '18,426', note: '+8.2% vs last session', tone: 'blue', icon: <GraduationCap size={16}/> }, { label: 'Fee collection', value: '₦842.6m', note: '68% of billed fees', tone: 'green', icon: <Wallet size={16}/> }, { label: 'Applications', value: '2,840', note: '2026/2027 cycle', tone: 'amber', icon: <Users size={16}/> }, { label: 'Open priorities', value: '14', note: 'across 5 work areas', tone: 'purple', icon: <ArrowUpRight size={16}/> }],
+    queueTitle: 'Executive priorities', items: [{ title: 'Semester performance report', detail: 'Review enrolment and fee collection', count: '1', path: '/reports' }, { title: 'Quality review readiness', detail: 'Four programme reviews this year', count: '4', path: '/quality' }, { title: 'Research grant decisions', detail: 'Institutional applications under review', count: '28', path: '/research' }],
+    links: [{ label: 'Executive reports', description: 'Institutional performance and trends', path: '/reports', icon: <FileCheck2 size={17}/> }, { label: 'Finance overview', description: 'Collections and outstanding fees', path: '/finance', icon: <Wallet size={17}/> }, { label: 'Academic calendar', description: 'Upcoming institutional milestones', path: '/calendar', icon: <CalendarDays size={17}/> }],
+    spotlightTitle: 'Current session', spotlight: 'First semester 2026/2027 is in week 11 of 15. Senate results review is scheduled for tomorrow at 10:30 AM.',
+  },
+  Dean: {
+    eyebrow: 'FACULTY WORKSPACE', title: 'Faculty overview', description: 'Monitor faculty enrolment, teaching activity and approvals across your schools.',
+    metrics: [{ label: 'Faculty students', value: '4,280', note: 'across 6 departments', tone: 'blue', icon: <GraduationCap size={16}/> }, { label: 'Courses this semester', value: '86', note: 'across 3 schools', tone: 'purple', icon: <BookOpen size={16}/> }, { label: 'Results awaiting review', value: '12', note: 'department submissions', tone: 'amber', icon: <FileCheck2 size={16}/> }],
+    queueTitle: 'Faculty approvals', items: [{ title: 'Result batches', detail: 'Review department submissions', count: '12', path: '/results' }, { title: 'Accreditation evidence', detail: 'Two programmes need updated evidence', count: '2', path: '/quality' }, { title: 'Adviser exceptions', detail: 'Registration cases from your faculty', count: '18', path: '/registration' }],
+    links: [{ label: 'Faculty academics', description: 'Programmes and courses', path: '/academics', icon: <BookOpen size={17}/> }, { label: 'Student directory', description: 'Faculty enrolment and status', path: '/students', icon: <Users size={17}/> }, { label: 'Quality & accreditation', description: 'Track standards and evidence', path: '/quality', icon: <BadgeCheck size={17}/> }],
+    spotlightTitle: 'Faculty activity', spotlight: '86 course spaces are active this semester. The next faculty board review is scheduled for 5 December.',
+  },
+  HOD: {
+    eyebrow: 'DEPARTMENT WORKSPACE', title: 'Department overview', description: 'Keep teaching, attendance and result workflows moving across your department.',
+    metrics: [{ label: 'Department students', value: '1,240', note: 'across 18 programmes', tone: 'blue', icon: <Users size={16}/> }, { label: 'Classes today', value: '12', note: '3 registers not submitted', tone: 'purple', icon: <BookOpen size={16}/> }, { label: 'Results to approve', value: '6', note: 'department review', tone: 'amber', icon: <FileCheck2 size={16}/> }],
+    queueTitle: 'Department actions', items: [{ title: 'Attendance registers', detail: 'Follow up on missing class records', count: '3', path: '/attendance' }, { title: 'Result submissions', detail: 'Review before faculty approval', count: '6', path: '/results' }, { title: 'Registration exceptions', detail: 'Resolve course prerequisites', count: '8', path: '/registration' }],
+    links: [{ label: 'Teaching spaces', description: 'Courses and learning materials', path: '/teaching', icon: <BookOpen size={17}/> }, { label: 'Attendance', description: 'Class registers and follow-ups', path: '/attendance', icon: <Check size={17}/> }, { label: 'Examinations', description: 'Department schedules', path: '/examinations', icon: <CalendarDays size={17}/> }],
+    spotlightTitle: 'Teaching week', spotlight: '12 classes are scheduled today. Check the attendance workspace for registers awaiting lecturer submission.',
+  },
+  Lecturer: {
+    eyebrow: 'TEACHING WORKSPACE', title: 'Lecturer dashboard', description: 'Your courses, upcoming classes and teaching tasks for this semester.',
+    metrics: [{ label: 'My courses', value: '4', note: 'this semester', tone: 'blue', icon: <BookOpen size={16}/> }, { label: 'Students enrolled', value: '286', note: 'across all courses', tone: 'purple', icon: <Users size={16}/> }, { label: 'Registers due', value: '2', note: 'today', tone: 'amber', icon: <ClipboardList size={16}/> }],
+    queueTitle: 'Teaching tasks', items: [{ title: 'Submit attendance', detail: 'CSC 301 and CSC 402', count: '2', path: '/attendance' }, { title: 'Enter examination results', detail: 'First semester submissions', count: '1', path: '/results' }, { title: 'Prepare course materials', detail: 'Teaching spaces for this week', count: '4', path: '/teaching' }],
+    links: [{ label: 'My course spaces', description: 'Materials and submissions', path: '/teaching', icon: <BookOpen size={17}/> }, { label: 'Office hours', description: 'Publish availability for students', path: '/office-hours', icon: <CalendarDays size={17}/> }, { label: 'Practice simulations', description: 'Prepare learning activities', path: '/simulations', icon: <FlaskConical size={17}/> }],
+    spotlightTitle: 'Next class', spotlight: 'CSC 301 Data Structures is scheduled today at 1:00 PM in Lecture Theatre 2.',
+  },
+  'Course Adviser': {
+    eyebrow: 'STUDENT ADVISING', title: 'Adviser dashboard', description: 'Support advisees with course registration, progress checks and academic guidance.',
+    metrics: [{ label: 'My advisees', value: '84', note: 'across 3 cohorts', tone: 'blue', icon: <Users size={16}/> }, { label: 'Registrations to review', value: '18', note: 'this week', tone: 'amber', icon: <ClipboardList size={16}/> }, { label: 'At-risk follow-ups', value: '6', note: 'attendance or progress', tone: 'purple', icon: <ShieldCheck size={16}/> }],
+    queueTitle: 'Adviser follow-ups', items: [{ title: 'Registration approvals', detail: 'Check course load and prerequisites', count: '18', path: '/registration' }, { title: 'Students needing support', detail: 'Attendance and progress follow-ups', count: '6', path: '/students' }, { title: 'Transcript requests', detail: 'Advisee academic records', count: '4', path: '/results' }],
+    links: [{ label: 'Advisee directory', description: 'Search student records', path: '/students', icon: <Users size={17}/> }, { label: 'Course registration', description: 'Review submitted plans', path: '/registration', icon: <ClipboardList size={17}/> }, { label: 'Office hours', description: 'Set advising availability', path: '/office-hours', icon: <CalendarDays size={17}/> }],
+    spotlightTitle: 'Registration window', spotlight: 'Course registration closes today at 5:00 PM. Prioritize submitted plans with prerequisite exceptions.',
+  },
+  'HR Officer': {
+    eyebrow: 'PEOPLE OPERATIONS', title: 'HR dashboard', description: 'Staffing, leave requests and recruitment tasks across the university.',
+    metrics: [{ label: 'Staff members', value: '1,284', note: 'across 8 faculties', tone: 'blue', icon: <Users size={16}/> }, { label: 'Leave requests', value: '18', note: 'awaiting review', tone: 'amber', icon: <CalendarDays size={16}/> }, { label: 'Open positions', value: '6', note: 'active recruitment', tone: 'purple', icon: <Building2 size={16}/> }],
+    queueTitle: 'People operations queue', items: [{ title: 'Leave requests', detail: 'Review requests and coverage plans', count: '18', path: '/hr' }, { title: 'Recruitment shortlist', detail: 'Six active roles need review', count: '6', path: '/hr' }, { title: 'Staffing report', detail: 'Headcount by department', count: '1', path: '/reports' }],
+    links: [{ label: 'Staff workspace', description: 'Directory, leave and recruitment', path: '/hr', icon: <Users size={17}/> }, { label: 'Staff communications', description: 'Review planned announcements', path: '/communication', icon: <MessageCircle size={17}/> }, { label: 'Workforce reports', description: 'Headcount and staffing trends', path: '/reports', icon: <FileCheck2 size={17}/> }],
+    spotlightTitle: 'Upcoming review', spotlight: 'The monthly staffing and leave summary is ready for review before the next leadership meeting.',
+  },
+  Librarian: {
+    eyebrow: 'LIBRARY SERVICES', title: 'Library dashboard', description: 'Monitor loans, catalogue activity and access to learning resources.',
+    metrics: [{ label: 'Catalogue records', value: '24,680', note: 'books and journals', tone: 'blue', icon: <Library size={16}/> }, { label: 'Digital resources', value: '1,284', note: 'available online', tone: 'purple', icon: <BookOpen size={16}/> }, { label: 'Overdue returns', value: '38', note: 'follow-up needed', tone: 'amber', icon: <ClipboardList size={16}/> }],
+    queueTitle: 'Library follow-ups', items: [{ title: 'Overdue returns', detail: 'Send reminders to borrowers', count: '38', path: '/library' }, { title: 'New catalogue records', detail: 'Review recently added resources', count: '24', path: '/library' }, { title: 'Course reading lists', detail: 'Check teaching space links', count: '12', path: '/teaching' }],
+    links: [{ label: 'E-Library catalogue', description: 'Search and manage resources', path: '/library', icon: <Library size={17}/> }, { label: 'Teaching resources', description: 'Course reading lists', path: '/teaching', icon: <BookOpen size={17}/> }, { label: 'Academic calendar', description: 'Library service dates', path: '/calendar', icon: <CalendarDays size={17}/> }],
+    spotlightTitle: 'Digital access', spotlight: '1,284 digital resources are available to students and staff through the library workspace.',
+  },
+  'Research Officer': {
+    eyebrow: 'RESEARCH SERVICES', title: 'Research dashboard', description: 'Track projects, grant applications and research outputs across the institution.',
+    metrics: [{ label: 'Active projects', value: '146', note: 'across 8 faculties', tone: 'blue', icon: <FlaskConical size={16}/> }, { label: 'Grant applications', value: '28', note: 'under review', tone: 'amber', icon: <FileCheck2 size={16}/> }, { label: 'Publications', value: '212', note: 'this academic year', tone: 'green', icon: <BookOpen size={16}/> }],
+    queueTitle: 'Research office queue', items: [{ title: 'Grant applications', detail: 'Check eligibility and review status', count: '28', path: '/research' }, { title: 'Project progress updates', detail: 'Quarterly submissions due', count: '14', path: '/research' }, { title: 'Research output report', detail: 'Prepare the current session summary', count: '1', path: '/reports' }],
+    links: [{ label: 'Research projects', description: 'Projects, grants and supervisors', path: '/research', icon: <FlaskConical size={17}/> }, { label: 'Institutional reports', description: 'Research and funding trends', path: '/reports', icon: <FileCheck2 size={17}/> }, { label: 'E-Library', description: 'Research resources and journals', path: '/library', icon: <Library size={17}/> }],
+    spotlightTitle: 'Grant review cycle', spotlight: '28 grant applications are under review. The next internal review panel meets on 5 December.',
+  },
+  'QA Officer': {
+    eyebrow: 'QUALITY ASSURANCE', title: 'Quality dashboard', description: 'Monitor programme readiness, evidence gaps and upcoming accreditation reviews.',
+    metrics: [{ label: 'Programmes tracked', value: '32', note: 'across 8 faculties', tone: 'blue', icon: <BadgeCheck size={16}/> }, { label: 'Evidence complete', value: '78%', note: 'institution average', tone: 'green', icon: <Check size={16}/> }, { label: 'Upcoming reviews', value: '4', note: 'within 12 months', tone: 'amber', icon: <CalendarDays size={16}/> }],
+    queueTitle: 'Quality assurance queue', items: [{ title: 'Evidence gaps', detail: 'Update programme documentation', count: '7', path: '/quality' }, { title: 'Upcoming programme reviews', detail: 'Prepare readiness plans', count: '4', path: '/quality' }, { title: 'Results quality check', detail: 'Review outstanding batch approvals', count: '18', path: '/results' }],
+    links: [{ label: 'Accreditation workspace', description: 'Evidence and readiness tracking', path: '/quality', icon: <BadgeCheck size={17}/> }, { label: 'Academic structure', description: 'Programme and course records', path: '/academics', icon: <GraduationCap size={17}/> }, { label: 'Quality reports', description: 'Review institutional measures', path: '/reports', icon: <FileCheck2 size={17}/> }],
+    spotlightTitle: 'Upcoming accreditation', spotlight: 'Four programme reviews are scheduled within the next 12 months. Begin with the programmes that have evidence gaps.',
+  },
+  'ICT Administrator': {
+    eyebrow: 'PLATFORM OPERATIONS', title: 'ICT operations dashboard', description: 'Service health, access requests and platform activity across the institution.',
+    metrics: [{ label: 'Services operational', value: '24/24', note: 'all systems available', tone: 'green', icon: <Check size={16}/> }, { label: 'Access requests', value: '12', note: 'awaiting review', tone: 'amber', icon: <ShieldCheck size={16}/> }, { label: 'Active users', value: '18,426', note: 'current session', tone: 'blue', icon: <Users size={16}/> }],
+    queueTitle: 'ICT operations queue', items: [{ title: 'Access requests', detail: 'Review account and role changes', count: '12', path: '/administration' }, { title: 'Platform audit events', detail: 'Check recent administrative activity', count: '284', path: '/administration' }, { title: 'Service communications', detail: 'Review institution-wide notices', count: '3', path: '/communication' }],
+    links: [{ label: 'Administration', description: 'Accounts and access controls', path: '/administration', icon: <ShieldCheck size={17}/> }, { label: 'Service reports', description: 'Operational and usage summaries', path: '/reports', icon: <FileCheck2 size={17}/> }, { label: 'Communication', description: 'Institution service notices', path: '/communication', icon: <MessageCircle size={17}/> }],
+    spotlightTitle: 'Service health', spotlight: 'All 24 monitored platform services are operational. Review the audit log for recent access changes.',
+  },
+}
+
+function OperationsDashboard({ profile, onNavigate }: { profile: OperationsProfile; onNavigate: (path: string) => void }) {
+  return <div className="page role-dashboard"><PageHeading eyebrow={profile.eyebrow} title={profile.title} description={profile.description} actions={<button className="button secondary" onClick={() => onNavigate(profile.links[0]!.path)}>Open workspace <ArrowRight size={14}/></button>}/><section className="metric-grid role-metrics">{profile.metrics.map((metric) => <MetricCard key={metric.label} metric={metric}/>)}</section><section className="role-dashboard-grid"><Queue title={profile.queueTitle} items={profile.items} onNavigate={onNavigate}/><div className="role-dashboard-side"><section className="card role-spotlight"><span className="role-spotlight-icon"><ShieldCheck size={17}/></span><div><h2>{profile.spotlightTitle}</h2><p>{profile.spotlight}</p></div></section><section className="card role-links-card"><div className="card-head"><div><h2>Quick access</h2><p>Common {profile.eyebrow.toLowerCase()} tasks</p></div></div><QuickLinks links={profile.links} onNavigate={onNavigate}/></section></div></section></div>
+}
+
+function PortalDashboard({ role, onNavigate }: { role: 'Student' | 'Parent / Sponsor' | 'Alumnus'; onNavigate: (path: string) => void }) {
+  const student = role === 'Student'
+  const sponsor = role === 'Parent / Sponsor'
+  const metrics: MetricData[] = student ? [
+    { label: 'Registered courses', value: '6', note: '2026/2027 first semester', tone: 'blue', icon: <BookOpen size={16}/> },
+    { label: 'Attendance', value: '94%', note: 'above the 75% requirement', tone: 'green', icon: <Check size={16}/> },
+    { label: 'Outstanding fees', value: '₦85,000', note: 'tuition balance', tone: 'amber', icon: <Wallet size={16}/> },
+  ] : sponsor ? [
+    { label: 'Linked student', value: 'Amara Okafor', note: 'Computer Science · 300 Level', tone: 'blue', icon: <GraduationCap size={16}/> },
+    { label: 'Current term balance', value: '₦85,000', note: 'no overdue charges', tone: 'amber', icon: <Wallet size={16}/> },
+    { label: 'Payments this session', value: '₦450,000', note: '2 successful payments', tone: 'green', icon: <CreditCard size={16}/> },
+  ] : [
+    { label: 'Alumni profile', value: 'Verified', note: 'Class of 2022 · Computing', tone: 'green', icon: <BadgeCheck size={16}/> },
+    { label: 'Transcript requests', value: '1', note: 'ready to submit', tone: 'blue', icon: <FileCheck2 size={16}/> },
+    { label: 'Alumni events', value: '3', note: 'upcoming this term', tone: 'purple', icon: <CalendarDays size={16}/> },
+  ]
+  const title = student ? 'My learning dashboard' : sponsor ? 'Student account overview' : 'Alumni dashboard'
+  const description = student ? 'Your courses, academic progress and next steps for the semester.' : sponsor ? 'A clear view of your linked student’s fees, key dates and payment activity.' : 'Keep your alumni profile, academic documents and university connections up to date.'
+  const links: DashboardLink[] = student ? [
+    { label: 'Course registration', description: 'Review your semester course plan', path: '/registration', icon: <ClipboardList size={17}/> },
+    { label: 'Results & transcripts', description: 'Check published results', path: '/results', icon: <FileCheck2 size={17}/> },
+    { label: 'CephasSave', description: 'Track your tuition savings goal', path: '/save', icon: <Wallet size={17}/> },
+  ] : sponsor ? [
+    { label: 'Fee statement', description: 'Review charges and payments', path: '/finance', icon: <CreditCard size={17}/> },
+    { label: 'Academic calendar', description: 'See important term dates', path: '/calendar', icon: <CalendarDays size={17}/> },
+    { label: 'Academic record', description: 'View linked student results', path: '/results', icon: <FileCheck2 size={17}/> },
+  ] : [
+    { label: 'Transcript services', description: 'Start a transcript request', path: '/results', icon: <FileCheck2 size={17}/> },
+    { label: 'E-Library', description: 'Access alumni learning resources', path: '/library', icon: <Library size={17}/> },
+    { label: 'Alumni news', description: 'Read university announcements', path: '/communication', icon: <MessageCircle size={17}/> },
+  ]
+  const items: QueueItem[] = student ? [
+    { title: 'CSC 301 lecture', detail: 'Today · 1:00 PM · Lecture Theatre 2', count: 'Next', path: '/calendar' },
+    { title: 'Course registration closes', detail: 'Complete your semester plan by 5:00 PM', count: 'Today', path: '/registration' },
+    { title: 'Results review', detail: 'Two course results published this week', count: '2', path: '/results' },
+  ] : sponsor ? [
+    { title: 'Tuition instalment', detail: 'Balance due 15 December 2026', count: '₦85k', path: '/finance' },
+    { title: 'Semester progress', detail: 'Week 11 of 15 · First semester', count: '73%', path: '/calendar' },
+    { title: 'Latest payment', detail: 'Tuition payment received 28 November', count: 'Paid', path: '/finance' },
+  ] : [
+    { title: 'Alumni networking evening', detail: 'Main campus · 12 December 2026', count: '12 Dec', path: '/calendar' },
+    { title: 'Request an official transcript', detail: 'Prepare a digital copy for your records', count: 'Start', path: '/results' },
+    { title: 'Alumni community update', detail: 'New research and campus news', count: 'New', path: '/communication' },
+  ]
+  return <div className="page role-dashboard portal-dashboard"><PageHeading eyebrow={student ? 'STUDENT PORTAL' : sponsor ? 'PARENT & SPONSOR PORTAL' : 'ALUMNI PORTAL'} title={title} description={description} actions={<button className="button primary" onClick={() => onNavigate(links[0]!.path)}>{student ? 'Open my courses' : sponsor ? 'View fee statement' : 'Manage alumni profile'} <ArrowRight size={14}/></button>}/><section className="metric-grid role-metrics">{metrics.map((metric) => <MetricCard key={metric.label} metric={metric}/>)}</section><section className="role-dashboard-grid"><Queue title={student ? 'My next steps' : sponsor ? 'Linked student updates' : 'Alumni services'} items={items} onNavigate={onNavigate}/><section className="card role-links-card"><div className="card-head"><div><h2>{student ? 'My study tools' : sponsor ? 'Family account' : 'Stay connected'}</h2><p>{student ? 'Learning and support in one place' : sponsor ? 'Student services and account access' : 'Useful services for graduates'}</p></div></div><QuickLinks links={links} onNavigate={onNavigate}/></section></section></div>
+}
+
+function ApplicantDashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const links: DashboardLink[] = [
+    { label: 'My application', description: 'Review your submitted details', path: '/admissions', icon: <FileCheck2 size={17}/> },
+    { label: 'Required documents', description: 'Check the document checklist', path: '/admissions', icon: <ClipboardList size={17}/> },
+    { label: 'Important dates', description: 'View admissions deadlines', path: '/calendar', icon: <CalendarDays size={17}/> },
+  ]
+  return <div className="page role-dashboard applicant-dashboard"><PageHeading eyebrow="APPLICANT PORTAL" title="Your application" description="Follow your admission progress and keep your application documents up to date." actions={<button className="button primary" onClick={() => onNavigate('/admissions')}>View application <ArrowRight size={14}/></button>}/><section className="applicant-status-card card"><div className="applicant-status-copy"><span className="badge pending">Under review</span><h2>Application received</h2><p>Computer Science · 2026/2027 admission cycle</p><div className="applicant-progress" role="progressbar" aria-label="Application progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={68}><i style={{ width: '68%' }}/></div><small>3 of 4 application stages complete</small></div><div className="applicant-step-list"><div className="complete"><Check size={15}/><span><b>Application submitted</b><small>28 November 2026</small></span></div><div className="complete"><Check size={15}/><span><b>Documents verified</b><small>30 November 2026</small></span></div><div className="current"><span>3</span><span><b>Faculty review</b><small>Decision pending</small></span></div><div><span>4</span><span><b>Admission decision</b><small>We’ll notify you when it’s ready</small></span></div></div></section><section className="role-dashboard-grid"><Queue title="Application checklist" items={[{ title: 'Faculty review', detail: 'Your application is with the admissions team', count: 'In progress', path: '/admissions' }, { title: 'Check your contact details', detail: 'Make sure we can reach you with a decision', count: 'Review', path: '/admissions' }]} onNavigate={onNavigate}/><section className="card role-links-card"><div className="card-head"><div><h2>Applicant resources</h2><p>Application support and key dates</p></div></div><QuickLinks links={links} onNavigate={onNavigate}/></section></section></div>
+}
+
+function FinanceDashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const links: DashboardLink[] = [
+    { label: 'Transactions & invoices', description: 'Review payment activity', path: '/finance', icon: <CreditCard size={17}/> },
+    { label: 'Finance reports', description: 'Collection and reconciliation', path: '/reports', icon: <FileCheck2 size={17}/> },
+    { label: 'Academic deadlines', description: 'Upcoming billing milestones', path: '/calendar', icon: <CalendarDays size={17}/> },
+  ]
+  return <div className="page role-dashboard finance-dashboard"><PageHeading eyebrow="BURSAR WORKSPACE" title="Finance dashboard" description="Collections, outstanding balances and reconciliation activity for the current session." actions={<button className="button primary" onClick={() => onNavigate('/finance')}>Open finance <ArrowRight size={14}/></button>}/><section className="metric-grid role-metrics">{[
+    { label: 'Collected this session', value: '₦842.6m', note: '68% of ₦1.2bn billed', tone: 'green', icon: <Wallet size={16}/> },
+    { label: 'Outstanding fees', value: '₦364.2m', note: 'across 6,214 students', tone: 'amber', icon: <CreditCard size={16}/> },
+    { label: 'Transactions', value: '12,840', note: '+11.2% this semester', tone: 'blue', icon: <ArrowUpRight size={16}/> },
+    { label: 'Reconciliation', value: '98.4%', note: 'matched payments', tone: 'purple', icon: <Check size={16}/> },
+  ].map((metric) => <MetricCard key={metric.label} metric={metric}/>)}</section><section className="finance-dashboard-grid"><div className="card finance-progress-card"><div className="card-head"><div><h2>Collection progress</h2><p>First semester 2026/2027</p></div><button className="text-link" onClick={() => onNavigate('/finance')}>View finance <ArrowRight size={14}/></button></div><div className="finance-progress-value"><b>₦842.6m</b><span>of ₦1.2bn billed</span></div><div className="finance-progress-track"><i style={{ width: '68%' }}/></div><div className="finance-progress-legend"><span>68% collected</span><span>32% outstanding</span></div><div className="finance-summary-list"><div><span>Successful payments</span><b>10,982</b></div><div><span>Pending reconciliation</span><b>206</b></div><div><span>Invoices awaiting payment</span><b>1,652</b></div></div></div><section className="card role-links-card"><div className="card-head"><div><h2>Finance workspace</h2><p>Common Bursar tasks</p></div></div><QuickLinks links={links} onNavigate={onNavigate}/></section></section><section className="card directory finance-recent"><div className="directory-head"><div><h2>Recent transactions</h2><p>Latest payments and invoices</p></div><button className="text-link" onClick={() => onNavigate('/finance')}>View all <ArrowRight size={14}/></button></div><div className="table-scroll"><table><thead><tr><th>STUDENT</th><th>PAYMENT FOR</th><th>AMOUNT</th><th>STATUS</th><th>TIME</th></tr></thead><tbody>{transactions.slice(0, 5).map((transaction) => <tr key={transaction.id}><td><b>{transaction.name}</b><small>{transaction.id}</small></td><td>{transaction.purpose}</td><td className="amount">₦{transaction.amount.toLocaleString('en-NG')}</td><td><span className={`badge ${transaction.status === 'Successful' ? 'success' : 'pending'}`}>{transaction.status}</span></td><td className="muted">{transaction.time}</td></tr>)}</tbody></table></div></section></div>
+}
+
+export function RoleDashboard({ role, onNavigate }: { role: Role; onNavigate: (path: string) => void }) {
+  if (role === 'Student' || role === 'Parent / Sponsor' || role === 'Alumnus') return <PortalDashboard role={role} onNavigate={onNavigate}/>
+  if (role === 'Applicant') return <ApplicantDashboard onNavigate={onNavigate}/>
+  if (role === 'Finance Officer' || role === 'Bursar') return <FinanceDashboard onNavigate={onNavigate}/>
+  const profile = operationsProfiles[role]
+  if (profile) return <OperationsDashboard profile={profile} onNavigate={onNavigate}/>
+  return <OperationsDashboard profile={operationsProfiles.Registrar!} onNavigate={onNavigate}/>
+}

@@ -1,0 +1,22 @@
+name: Quality assurance
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: browser-actions/setup-chrome@v2
+        id: chrome
+      - run: npm ci
+      - run: npm run qa
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}

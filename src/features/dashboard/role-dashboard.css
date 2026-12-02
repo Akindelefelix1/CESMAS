@@ -1,0 +1,55 @@
+﻿.role-dashboard{--role-accent:#4169e1}
+.role-metrics{margin-bottom:14px}
+.role-dashboard-grid,.finance-dashboard-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:14px;margin-top:14px;align-items:start}
+.role-dashboard-side{display:grid;gap:14px}
+.role-queue,.role-links-card,.role-spotlight,.finance-progress-card{padding:16px}
+.role-queue .attention-row{padding:12px 0}
+.role-spotlight{display:flex;gap:12px;align-items:flex-start}
+.role-spotlight-icon{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:8px;background:#edf2ff;color:#4169e1}
+.role-spotlight h2,.finance-progress-card h2{font:700 13px Manrope,sans-serif;margin:0;color:var(--ink)}
+.role-spotlight p{font-size:11px;line-height:1.55;color:var(--muted);margin:6px 0 0}
+.role-links-card .card-head{margin-bottom:8px}
+.role-quick-links{display:grid}
+.role-quick-link{display:flex;align-items:center;gap:10px;width:100%;padding:11px 2px;border:0;border-top:1px solid var(--border);background:transparent;text-align:left;color:var(--ink)}
+.role-quick-link>i{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:7px;background:#eef2ff;color:#4b68ce;font-style:normal}
+.role-quick-link>span{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.role-quick-link b{font-size:11px;font-weight:600}
+.role-quick-link small{font-size:10px;color:var(--muted)}
+.role-quick-link>svg{color:#969eae;flex:none}
+.role-quick-link:hover{background:var(--bg);color:#3153b7;padding-left:7px;padding-right:7px}
+.portal-dashboard .role-dashboard-grid{grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr)}
+.applicant-status-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.75fr);gap:28px;padding:22px;margin-bottom:14px}
+.applicant-status-copy h2{font:700 19px Manrope,sans-serif;margin:13px 0 5px;color:var(--ink)}
+.applicant-status-copy p{font-size:11px;color:var(--muted);margin:0}
+.applicant-status-copy .badge{margin-top:2px}
+.applicant-progress{height:7px;border-radius:8px;background:#e9edf5;margin-top:22px;overflow:hidden}
+.applicant-progress i{height:100%;display:block;border-radius:8px;background:#4169e1}
+.applicant-status-copy>small{display:block;margin-top:7px;font-size:10px;color:var(--muted)}
+.applicant-step-list{display:grid;gap:8px;align-content:center}
+.applicant-step-list>div{display:flex;align-items:center;gap:9px;color:#9aa2b1}
+.applicant-step-list>div>span:first-child,.applicant-step-list>div>svg{width:25px;height:25px;flex:none;display:grid;place-items:center;border-radius:50%;background:#f0f2f6;font-size:10px}
+.applicant-step-list .complete{color:#25835e}
+.applicant-step-list .complete>svg{padding:5px;background:#e9f6ef}
+.applicant-step-list .current{color:#4169e1}
+.applicant-step-list .current>span:first-child{background:#edf2ff;font-weight:700}
+.applicant-step-list>div>span:last-child{display:flex;flex-direction:column;gap:2px}
+.applicant-step-list b{font-size:10px;color:var(--ink)}
+.applicant-step-list small{font-size:9px;color:var(--muted)}
+.finance-dashboard-grid{grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr)}
+.finance-progress-value{display:flex;align-items:baseline;gap:8px;margin-top:17px}
+.finance-progress-value>b{font:700 24px Manrope,sans-serif;color:var(--ink)}
+.finance-progress-value>span{font-size:10px;color:var(--muted)}
+.finance-progress-track{height:9px;border-radius:8px;background:#edf0f5;margin-top:15px;overflow:hidden}
+.finance-progress-track>i{height:100%;display:block;border-radius:8px;background:#35a177}
+.finance-progress-legend{display:flex;justify-content:space-between;margin-top:6px;color:var(--muted);font-size:9px}
+.finance-summary-list{margin-top:16px;border-top:1px solid var(--border)}
+.finance-summary-list>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:10px;color:var(--muted)}
+.finance-summary-list b{color:var(--ink);font-size:11px}
+.finance-recent{margin-top:14px}
+.finance-recent .table-scroll{margin-top:4px}
+.app.dark .role-spotlight-icon,.app.dark .role-quick-link>i,.app.dark .applicant-step-list>div>span:first-child{background:#293550;color:#b8c7ff}
+.app.dark .applicant-progress,.app.dark .finance-progress-track{background:#30394a}
+.app.dark .applicant-step-list .complete>svg{background:#1d4436;color:#78d4aa}
+.app.dark .applicant-step-list .current>span:first-child{background:#293550}
+@media(max-width:800px){.role-dashboard-grid,.portal-dashboard .role-dashboard-grid,.finance-dashboard-grid{grid-template-columns:1fr}.applicant-status-card{grid-template-columns:1fr;gap:20px}}
+@media(max-width:560px){.role-queue,.role-links-card,.role-spotlight,.finance-progress-card{padding:13px}.finance-progress-value>b{font-size:21px}.applicant-status-card{padding:16px}}
