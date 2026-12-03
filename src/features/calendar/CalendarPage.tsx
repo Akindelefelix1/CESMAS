@@ -6,7 +6,9 @@ import { useDialogAccessibility } from '@/lib/useDialogAccessibility'
 import { calendarStorageKey, getCalendarEvents, saveCalendarEvent, type CalendarEvent } from './calendar-store'
 import { students as registeredStudents } from '@/mocks/data'
 import { getApplicantSession, getApplicationCycle } from '@/features/admissions/applicant-auth'
+import { getTutorAssignments } from '@/features/academics/tutor-assignments'
 import './calendar-page.css'
+import './meeting-conflicts.css'
 
 const scopeTypes = ['Institution-wide', 'Academic session', 'Cohort', 'Faculty', 'Department', 'Programme', 'Staff group', 'Student group', 'Other']
 const categories = ['Academic', 'Registration', 'Examination', 'Admissions', 'Finance', 'Staff', 'Student life', 'Holiday', 'Other']
@@ -14,6 +16,13 @@ const today = () => {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`
+}
+function findLectureConflicts(startDate: string, endDate: string, startTime: string, endTime: string) {
+  const coveredDays = new Set<string>()
+  const cursor = new Date(`${startDate}T12:00:00`)
+  const end = new Date(`${endDate}T12:00:00`)
+  for (let count = 0; cursor <= end && count < 370; count++, cursor.setDate(cursor.getDate() + 1)) coveredDays.add(cursor.toLocaleDateString('en-US', { weekday: 'long' }))
+  return getTutorAssignments().flatMap((staff) => (staff.fixedLectureTimes ?? []).filter((slot) => coveredDays.has(slot.day) && startTime < slot.endTime && endTime > slot.startTime).map((slot) => ({ ...slot, tutorName: staff.tutorName })))
 }
 const dateLabel = (date: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) => new Intl.DateTimeFormat('en-NG', options).format(new Date(`${date}T12:00:00`))
 const registeredCohorts = [...new Set(registeredStudents.map((student) => `${student.programme} · ${student.level}`))]
@@ -141,6 +150,7 @@ export default function CalendarPage({ role, actorName = role }: { role: string;
   const approvalQueue = events.filter((event) => event.eventType === 'Class' && event.status === 'Pending approval')
   const tutorSubmissions = events.filter((event) => isTutor && event.eventType === 'Class' && event.createdBy === actorName && event.status !== 'Published')
   const cohortClasses = events.filter((event) => event.eventType === 'Class' && event.status === 'Published' && event.cohort === studentCohort).sort((a, b) => a.startDate.localeCompare(b.startDate) || a.startTime.localeCompare(b.startTime))
+  const meetingLectureConflicts = canManage && scheduleType === 'Event' && category === 'Staff' && !allDay && startDate && endDate && endTime > startTime ? findLectureConflicts(startDate, endDate, startTime, endTime) : []
 
   return <div className="page calendar-page">
     <PageHeading eyebrow="INSTITUTION CALENDAR" title="Academic calendar" description={isTutor ? 'Schedule a class for your cohort. An administrator must approve it before students are notified.' : 'Plan detailed events and cohort classes. Tutor-submitted classes require administrator approval before students are notified.'} actions={<>{canSchedule && <button className="button secondary" onClick={openClassForm}><Plus size={15}/> Schedule class</button>}{canManage && <button className="button primary" onClick={() => { resetForm(); setScheduleType('Event'); setDialogOpen(true) }}><Plus size={15}/> Create calendar event</button>}</>}/>
@@ -157,7 +167,7 @@ export default function CalendarPage({ role, actorName = role }: { role: string;
       {scheduleType === 'Event' && scopeType !== 'Institution-wide' && scopeType !== 'Academic session' && <label className="form-label">{scopeType} name<input value={scopeName} onChange={(event) => setScopeName(event.target.value)} placeholder={`Enter ${scopeType.toLowerCase()} name`}/></label>}
       <label className="form-label">Academic session<input list="calendar-sessions" value={academicSession} onChange={(event) => setAcademicSession(event.target.value)} placeholder="e.g. 2026/2027"/><datalist id="calendar-sessions"><option value="2026/2027"/><option value="2027/2028"/><option value="2028/2029"/></datalist></label>
       {scheduleType === 'Event' && <label className="form-label">Cohort (optional)<input value={cohort} onChange={(event) => setCohort(event.target.value)} placeholder="e.g. 300 Level · Computer Science"/></label>}<label className="form-label">Start date<input type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); if (endDate < event.target.value) setEndDate(event.target.value) }}/></label><label className="form-label">End date<input type="date" value={endDate} min={startDate} onChange={(event) => setEndDate(event.target.value)}/></label>
-      <label className="form-label calendar-all-day"><input type="checkbox" checked={allDay} onChange={(event) => setAllDay(event.target.checked)}/> All day event</label>{!allDay && <><label className="form-label">Start time<input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)}/></label><label className="form-label">End time<input type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)}/></label></>}
+      <label className="form-label calendar-all-day"><input type="checkbox" checked={allDay} onChange={(event) => setAllDay(event.target.checked)}/> All day event</label>{!allDay && <><label className="form-label">Start time<input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)}/></label><label className="form-label">End time<input type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)}/></label>{meetingLectureConflicts.length > 0 && <div className="lecture-conflict-notice"><b>Overlaps with fixed lecture times</b>{meetingLectureConflicts.map((item) => <span key={`${item.tutorName}-${item.id}`}>{item.tutorName} · {item.day} {item.startTime}–{item.endTime} · {item.title} ({item.cohort})</span>)}</div>}</>}
       <label className="form-label">Location (optional)<input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Venue or online link"/></label>{scheduleType === 'Event' && <label className="form-label">Publication status<select value={status} onChange={(event) => setStatus(event.target.value as 'Published' | 'Draft')}><option>Published</option><option>Draft</option></select></label>}<label className="form-label wide">Details / notes<textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={scheduleType === 'Class' ? 'Add learning objectives, preparation or joining instructions' : 'Add agenda, instructions, deadlines or other useful details'}/></label></div>
       <div className="modal-actions"><button className="button secondary" onClick={closeDialog}>Cancel</button><button className="button primary" onClick={createEvent}>{scheduleType === 'Class' && isTutor ? 'Submit for approval' : editingEvent ? 'Save changes' : scheduleType === 'Class' ? 'Publish class' : status === 'Published' ? 'Publish event' : 'Save draft'}</button></div>
     </section></div>}

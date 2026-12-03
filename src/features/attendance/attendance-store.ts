@@ -2,8 +2,8 @@ import type { StudyMode } from '@/features/admissions/applicant-auth'
 import { getCourseRegistrations, type CourseOffering } from '@/features/registration/registration-store'
 
 export type AttendanceStatus = 'Present' | 'Late' | 'Absent'
-export type ClassStatus = 'Scheduled' | 'Open' | 'Closed'
-export type AttendanceMark = { studentId: string; studentName: string; status: AttendanceStatus; markedBy: 'Student' | 'Tutor'; markedAt: string }
+export type ClassStatus = 'Pending approval' | 'Scheduled' | 'Open' | 'Closed'
+export type AttendanceMark = { studentId: string; studentName: string; status: AttendanceStatus; markedBy: 'Student' | 'Tutor' | 'System'; markedAt: string }
 export type GeoFence = { latitude: number; longitude: number; radiusMeters: number }
 export type ClassSession = {
   id: string; courseId: string; courseCode: string; courseTitle: string; academicSession: string;
@@ -12,6 +12,7 @@ export type ClassSession = {
 }
 export type EligibleStudent = { studentId: string; studentName: string }
 export const attendanceStorageKey = 'cesmas.attendance-sessions.v1'
+export function institutionClassTime(date: string, time: string): number { return Date.parse(`${date}T${time}:00+01:00`) }
 
 export function getAttendanceSessions(): ClassSession[] {
   try {
@@ -34,4 +35,11 @@ export function distanceMeters(from: Pick<GeolocationCoordinates, 'latitude' | '
 export function getEligibleStudents(session: Pick<ClassSession, 'courseId' | 'academicSession' | 'semester' | 'studyMode'>): EligibleStudent[] {
   const students = getCourseRegistrations().filter((row) => row.status === 'Approved' && row.courseId === session.courseId && row.academicSession === session.academicSession && row.semester === session.semester && row.studyMode === session.studyMode)
   return [...new Map(students.map((student) => [student.studentId, { studentId: student.studentId, studentName: student.studentName }])).values()]
+}
+export function closeAttendanceSession(session: ClassSession, closedAt = new Date().toISOString()): ClassSession {
+  const markedIds = new Set(session.marks.map((mark) => mark.studentId))
+  const absences: AttendanceMark[] = getEligibleStudents(session)
+    .filter((student) => !markedIds.has(student.studentId))
+    .map((student) => ({ studentId: student.studentId, studentName: student.studentName, status: 'Absent', markedBy: 'System', markedAt: closedAt }))
+  return { ...session, status: 'Closed', marks: [...session.marks, ...absences] }
 }
