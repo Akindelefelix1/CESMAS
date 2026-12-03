@@ -21,10 +21,10 @@ const statusTone = (status: DefermentRequest['status']) => status === 'Approved'
 export default function DefermentsPage({ role, actorName }: { role: Role; actorName: string }) {
   const isAdmin = role === 'Institution Administrator'
   const applicant = getApplicantSession()
-  const sampleStudent = students[0]
-  const studentId = applicant?.applicationId ?? sampleStudent?.id ?? 'STU-DEMO-001'
-  const studentName = applicant?.name ?? sampleStudent?.name ?? actorName
-  const studentProgramme = applicant?.programme ?? sampleStudent?.programme ?? 'Programme not assigned'
+  const previewStudent = students.find((student) => student.name.trim().toLowerCase() === actorName.trim().toLowerCase())
+  const studentId = applicant?.applicationId ?? previewStudent?.id ?? ''
+  const studentName = applicant?.name ?? previewStudent?.name ?? actorName
+  const studentProgramme = applicant?.programme ?? previewStudent?.programme ?? 'Programme not assigned'
   const currentAdmissionSession = applicant ? getApplicationCycle(applicant.cycleSlug)?.academicSession ?? sessions[0]! : sessions[0]!
   const [requests, setRequests] = useState(getDefermentRequests)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -52,6 +52,7 @@ export default function DefermentsPage({ role, actorName }: { role: Role; actorN
 
   const submitRequest = (event: React.FormEvent) => {
     event.preventDefault()
+    if (role !== 'Student' || !studentId) { toast.error('Sign in with your student account to submit a deferment request.'); return }
     if (reason.trim().length < 10) { toast.error('Please explain your reason in at least 10 characters.'); return }
     if (type === 'Admission' && (!applicant || applicant.status !== 'Accepted')) { toast.error('Admission deferment is available after your offer has been accepted.'); return }
     if ((type === 'Course' || type === 'Examination') && course.trim().length < 2) { toast.error('Enter the course or examination you want to defer.'); return }

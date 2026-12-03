@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, ClipboardList, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Role } from '@/types'
@@ -16,17 +16,17 @@ const keyFor = (studentId: string, courseId: string, session: string, semester: 
 export default function CourseGradebook({ role, actorName }: { role: Role; actorName: string }) {
   const canManageScores = ['Institution Administrator', 'Lecturer', 'Class Tutor'].includes(role)
   const applicant = getApplicantSession()
-  const previewStudent = students[0]
-  const studentName = applicant?.name ?? previewStudent?.name ?? actorName
+  const studentName = applicant?.name ?? actorName
+  const studentId = applicant?.applicationId ?? students.find((student) => student.name.trim().toLowerCase() === studentName.trim().toLowerCase())?.id
   const [offerings, setOfferings] = useState(getCourseOfferings)
   const [registrations, setRegistrations] = useState(getCourseRegistrations)
   const [records, setRecords] = useState(getGradebookRecords)
   const [attendanceRefresh, setAttendanceRefresh] = useState(0)
   const assignedProgrammes = role === 'Class Tutor' ? getAssignedProgrammes(actorName) : []
-  const courseOptions = useMemo(() => offerings.filter((course) => (role !== 'Class Tutor' || assignedProgrammes.includes(course.programme)) && (role !== 'Lecturer' || course.lecturer.trim().toLowerCase() === actorName.trim().toLowerCase())), [offerings, role, assignedProgrammes, actorName])
+  const courseOptions = offerings.filter((course) => (role !== 'Class Tutor' || assignedProgrammes.includes(course.programme)) && (role !== 'Lecturer' || course.lecturer.trim().toLowerCase() === actorName.trim().toLowerCase()) && (role !== 'Student' || registrations.some((registration) => registration.status === 'Approved' && registration.courseId === course.id && (registration.studentId === studentId || registration.studentName.trim().toLowerCase() === studentName.trim().toLowerCase()))))
   const [courseId, setCourseId] = useState('')
   const course = courseOptions.find((item) => item.id === courseId) ?? courseOptions[0]
-  const academicSession = course ? registrations.find((item) => item.courseId === course.id && item.status === 'Approved')?.academicSession ?? '2026/2027' : '2026/2027'
+  const academicSession = course ? registrations.find((item) => item.courseId === course.id && item.status === 'Approved' && (role !== 'Student' || item.studentId === studentId || item.studentName.trim().toLowerCase() === studentName.trim().toLowerCase()))?.academicSession ?? '2026/2027' : '2026/2027'
   const semester = course?.semester ?? 'First semester'
   const scheme = course ? getGradingScheme(academicSession, course.programme) : undefined
   const [drafts, setDrafts] = useState<Record<string, number | null>>({})
@@ -42,12 +42,12 @@ export default function CourseGradebook({ role, actorName }: { role: Role; actor
     window.addEventListener('focus', refreshGrades)
     return () => { window.removeEventListener('storage', refresh); window.removeEventListener('focus', refreshGrades) }
   }, [])
-  const roster = useMemo<RosterStudent[]>(() => {
+  const roster: RosterStudent[] = (() => {
     if (!course) return []
     const approved = registrations.filter((row) => row.status === 'Approved' && row.courseId === course.id && row.academicSession === academicSession && row.semester === semester)
-    if (role === 'Student') return approved.filter((row) => row.studentName.trim().toLowerCase() === studentName.trim().toLowerCase()).map((row) => ({ studentId: row.studentId, studentName: row.studentName, programme: row.programme }))
+    if (role === 'Student') return approved.filter((row) => row.studentId === studentId || row.studentName.trim().toLowerCase() === studentName.trim().toLowerCase()).map((row) => ({ studentId: row.studentId, studentName: row.studentName, programme: row.programme }))
     return [...new Map(approved.map((row) => [row.studentId, { studentId: row.studentId, studentName: row.studentName, programme: row.programme }])).values()]
-  }, [course, registrations, academicSession, semester, role, studentName])
+  })()
   const scoreFor = (student: RosterStudent, criterionId: string) => {
     const key = `${keyFor(student.studentId, course?.id ?? '', academicSession, semester)}:${criterionId}`
     if (Object.hasOwn(drafts, key)) return drafts[key] ?? undefined

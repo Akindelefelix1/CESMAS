@@ -40,9 +40,10 @@ export default function AttendancePage({ role, actorName }: { role: Role; actorN
   const [programmeFilter, setProgrammeFilter] = useState('All programmes')
   const [currentTime, setCurrentTime] = useState(Date.now)
   const applicant = getApplicantSession()
-  const applicantName = applicant?.name ?? demoStudents[0]?.name ?? actorName
+  const applicantName = applicant?.name ?? actorName
+  const matchingStudent = demoStudents.find((student) => student.name.trim().toLowerCase() === applicantName.trim().toLowerCase())
   const matchingStudentRegistration = role === 'Student' ? registrations.find((row) => row.studentId === applicant?.applicationId) ?? registrations.find((row) => row.studentName.trim().toLowerCase() === applicantName.trim().toLowerCase()) : undefined
-  const studentId = role === 'Student' ? matchingStudentRegistration?.studentId ?? applicant?.applicationId ?? demoStudents[0]?.id ?? 'STU-DEMO-001' : ''
+  const studentId = role === 'Student' ? matchingStudentRegistration?.studentId ?? applicant?.applicationId ?? matchingStudent?.id ?? '' : ''
   const studentName = role === 'Student' ? matchingStudentRegistration?.studentName ?? applicantName : ''
   const assignedProgrammes = role === 'Class Tutor' ? getAssignedProgrammes(actorName) : []
   const scoped = sessions.filter((item) => {
