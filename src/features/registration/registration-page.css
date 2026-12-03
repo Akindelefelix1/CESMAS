@@ -1,0 +1,65 @@
+.registration-page{display:grid;gap:14px}
+.registration-page>.page-heading{margin-bottom:0}
+.registration-heading-actions{display:flex;gap:7px}
+.registration-filter-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:13px 15px}
+.registration-filter-bar>label{display:grid;gap:6px;color:var(--muted);font-size:9px;font-weight:600}
+.registration-filter-bar select{width:100%;height:34px}
+.registration-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.registration-analytics-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(220px,.8fr);gap:14px}
+.registration-chart-card,.registration-status-card,.registration-courses-card,.registration-student-card{padding:15px}
+.registration-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.registration-section-heading h2{margin:0;color:var(--ink);font:700 12px Manrope,sans-serif}
+.registration-section-heading p{margin:4px 0 0;color:var(--muted);font-size:9px}
+.course-enrollment-chart{display:grid;gap:12px}
+.course-enrollment-bar-row{display:grid;grid-template-columns:minmax(115px,1fr) minmax(100px,2fr) 30px;align-items:center;gap:11px;width:100%;padding:0;border:0;background:transparent;text-align:left;color:var(--ink)}
+.course-enrollment-bar-row>span{display:grid;gap:3px;min-width:0}
+.course-enrollment-bar-row b{font-size:9px}
+.course-enrollment-bar-row small{overflow:hidden;color:var(--muted);font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.course-enrollment-bar-row>i,.registration-capacity>i{display:block;height:7px;overflow:hidden;border-radius:9px;background:var(--bg)}
+.course-enrollment-bar-row em,.registration-capacity em{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#5478e8,#31b3a0)}
+.course-enrollment-bar-row strong{text-align:right;font:700 11px Manrope,sans-serif}
+.registration-status-list{display:grid;gap:12px;padding:5px 0 13px}
+.registration-status-list>div{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:8px;color:var(--muted);font-size:9px}
+.registration-status-list b{color:var(--ink);font-size:11px}
+.registration-status-dot{width:8px;height:8px;border-radius:50%}
+.registration-status-dot.approved{background:#30ad84}.registration-status-dot.submitted{background:#e8a83e}.registration-status-dot.changes{background:#8b74dc}
+.registration-status-note{border-top:1px solid var(--border);padding-top:11px;color:var(--muted);font-size:8px;line-height:1.5}
+.registration-courses-card .directory-controls{margin:0 0 10px}
+.registration-courses-card table{min-width:940px}
+.registration-courses-card td:first-child b,.registration-courses-card td:first-child small,.registration-courses-card td:nth-child(2) small,.registration-courses-card td:nth-child(4) small{display:block}
+.registration-courses-card td:first-child small,.registration-courses-card td:nth-child(2) small,.registration-courses-card td:nth-child(4) small{margin-top:4px;color:var(--muted);font-size:8px}
+.registration-mini-status{display:grid;gap:3px;color:var(--muted);font-size:8px;white-space:nowrap}
+.registration-capacity{display:grid;gap:5px;min-width:85px;color:var(--muted);font-size:8px}
+.registration-capacity>i{height:5px}.registration-capacity em{background:#5275e6}
+.registration-empty{padding:20px 12px;color:var(--muted);font-size:9px;text-align:center}
+.registration-roster-dialog{width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:auto}
+.registration-course-dialog{width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:auto}
+.registration-course-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.registration-course-mode-field{gap:8px}
+.registration-course-mode-field>span{font-size:9px}
+.registration-study-mode-options{display:flex;gap:14px;padding:9px;border:1px solid var(--border);border-radius:6px;background:var(--bg)}
+.registration-study-mode-options label{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:9px;font-weight:500;cursor:pointer}
+.registration-study-mode-options input{width:14px;height:14px;margin:0;accent-color:#4169e1}
+.registration-roster-summary{display:flex;gap:18px;margin:0 0 13px;padding:11px 12px;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--muted);font-size:9px}
+.registration-roster-summary b{color:var(--ink);font-size:11px}
+.registration-roster-dialog table{min-width:560px}
+.registration-roster-dialog td:first-child b,.registration-roster-dialog td:first-child small,.registration-roster-dialog td:nth-child(2) small{display:block}
+.registration-roster-dialog td:first-child small,.registration-roster-dialog td:nth-child(2) small{margin-top:3px;color:var(--muted);font-size:8px}
+.student-registration-page{max-width:1080px}
+.student-registration-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.registration-period-controls{display:flex;gap:7px}
+.registration-period-controls select{height:32px}
+.student-course-list{display:grid;border-top:1px solid var(--border)}
+.student-course-option{display:flex;align-items:stretch;flex-direction:column;gap:8px;padding:10px 5px;border-bottom:1px solid var(--border)}
+.student-course-choice{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
+.student-course-choice>input{flex:none;width:15px;height:15px;accent-color:#4169e1}
+.student-course-option.registered .student-course-choice{cursor:default}
+.student-course-mode{display:grid;grid-template-columns:100px minmax(150px,240px);align-items:center;gap:9px;margin-left:25px;color:var(--muted);font-size:8px}
+.student-course-mode select{height:30px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--ink);padding:0 8px;font-size:9px}
+.registration-resubmit{flex:none}
+.student-course-main{display:grid;flex:1;gap:4px;min-width:0;color:var(--ink)}
+.student-course-main b{font-size:9px}.student-course-main small{color:var(--muted);font-size:8px}
+.registration-student-submit{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:13px;color:var(--muted);font-size:9px}
+.registration-student-submit .button{gap:6px}
+@media(max-width:900px){.registration-filter-bar{grid-template-columns:repeat(2,minmax(0,1fr))}.registration-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.registration-analytics-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.registration-filter-bar{grid-template-columns:1fr 1fr;padding:10px}.registration-chart-card,.registration-status-card,.registration-courses-card,.registration-student-card{padding:12px}.registration-section-heading{align-items:flex-start;flex-direction:column}.registration-heading-actions{width:100%;flex-direction:column}.registration-heading-actions .button{justify-content:center}.registration-course-form-grid{grid-template-columns:1fr}.course-enrollment-bar-row{grid-template-columns:minmax(92px,1fr) minmax(60px,1.5fr) 24px;gap:7px}.registration-period-controls{width:100%}.registration-period-controls select{flex:1;min-width:0}.registration-student-submit{align-items:stretch;flex-direction:column}.registration-student-submit .button{justify-content:center}.registration-roster-summary{gap:9px;justify-content:space-between;font-size:8px}.student-course-mode{grid-template-columns:1fr;margin-left:25px}}

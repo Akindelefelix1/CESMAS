@@ -1,4 +1,5 @@
 .application-links-panel{margin-top:14px;padding:16px}
+.admissions-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
 .application-links-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .application-links-heading h2{margin:0;color:var(--ink);font:700 12px Manrope,sans-serif}
 .application-links-heading p{margin:5px 0 0;color:var(--muted);font-size:9px}
@@ -13,5 +14,21 @@
 .application-cycle-actions .button{gap:5px}
 .application-links-empty{padding:22px 0 7px;border-top:1px solid var(--border);margin-top:12px;color:var(--muted);font-size:9px}
 .cycle-programme-note{font-size:9px;line-height:1.5;color:var(--muted)}
+.cycle-programme-field{gap:8px}
+.cycle-programme-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cycle-programme-heading .text-link{font-size:9px}
+.cycle-programme-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px;max-height:150px;overflow:auto;padding:7px;border:1px solid var(--border);border-radius:6px;background:var(--surface)}
+.cycle-programme-option{display:flex;align-items:center;gap:7px;min-width:0;padding:5px 3px;color:var(--ink);font-size:9px;font-weight:500;cursor:pointer}
+.cycle-programme-option input{flex:none;width:14px;height:14px;margin:0;padding:0;accent-color:#4169e1}
+.cycle-programme-option span{overflow:hidden;text-overflow:ellipsis}
+.cycle-programme-field>small{color:var(--muted);font-size:8px;font-weight:400}
+.cycle-study-mode-field{gap:8px;padding:10px;border:1px solid var(--border);border-radius:6px;background:var(--bg)}
+.cycle-study-mode-field>span{color:var(--ink);font-size:9px;font-weight:600}
+.cycle-study-mode-options{display:flex;gap:14px}
+.cycle-study-mode-option{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:9px;font-weight:500;cursor:pointer}
+.cycle-study-mode-option input{width:14px;height:14px;margin:0;accent-color:#4169e1}
+.cycle-study-mode-field>small{color:var(--muted);font-size:8px;font-weight:400}
 @media(max-width:700px){.application-cycle-row{align-items:flex-start;flex-direction:column}.application-cycle-actions{width:100%}.application-cycle-actions .button{flex:1;justify-content:center}.application-cycle-main{width:100%}}
-@media(max-width:560px){.application-links-panel{padding:13px 11px}.application-links-heading{align-items:flex-start;flex-direction:column}.application-links-heading .button{width:100%;justify-content:center}.application-cycle-main>code{font-size:7px}.application-cycle-actions .button{padding:0 6px;font-size:8px}}
+@media(max-width:1000px){.admissions-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.admissions-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.application-links-panel{padding:13px 11px}.application-links-heading{align-items:flex-start;flex-direction:column}.application-links-heading .button{width:100%;justify-content:center}.application-cycle-main>code{font-size:7px}.application-cycle-actions .button{padding:0 6px;font-size:8px}.cycle-programme-list{grid-template-columns:1fr}}

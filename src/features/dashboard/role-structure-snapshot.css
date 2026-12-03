@@ -1,0 +1,7 @@
+.role-structure-snapshot{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:13px 16px;margin:0 0 14px}
+.role-structure-snapshot h2{margin:0;color:var(--ink);font:700 11px Manrope,sans-serif}
+.role-structure-snapshot p{margin:4px 0 0;color:var(--muted);font-size:9px}
+.role-structure-counts{display:flex;gap:0;align-items:center}
+.role-structure-counts span{display:flex;align-items:baseline;gap:5px;padding:0 12px;border-left:1px solid var(--border);color:var(--muted);font-size:9px;white-space:nowrap}
+.role-structure-counts b{color:var(--ink);font:700 15px Manrope,sans-serif}
+@media(max-width:560px){.role-structure-snapshot{align-items:flex-start;flex-direction:column;padding:13px}.role-structure-counts{width:100%;justify-content:space-between;flex-wrap:wrap;row-gap:10px}.role-structure-counts span{padding:0 7px}.role-structure-counts span:first-child{padding-left:0;border-left:0}}

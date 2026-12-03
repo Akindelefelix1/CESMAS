@@ -5,6 +5,8 @@ import { students } from '@/mocks/data'
 import type { Student } from '@/types'
 import { PageHeading } from '@/shared/PageHeading'
 import './student-detail.css'
+import { getAssignedProgrammes } from '@/features/academics/tutor-assignments'
+import type { Role } from '@/types'
 
 type ProfileDetails = {
   email: string
@@ -48,14 +50,15 @@ function recordSlug(id: string) {
   return id.replaceAll('/', '-')
 }
 
-export default function StudentDetailPage() {
+export default function StudentDetailPage({ role, actorName = '' }: { role?: Role; actorName?: string }) {
   const { studentId = '' } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
   const navigationState = location.state as { student?: Student } | null
   const student = navigationState?.student ?? students.find((record) => recordSlug(record.id) === studentId)
+  const hasTutorAccess = role !== 'Class Tutor' || (student && getAssignedProgrammes(actorName).includes(student.programme))
 
-  if (!student) {
+  if (!student || !hasTutorAccess) {
     return <div className="page student-detail-page"><PageHeading eyebrow="STUDENT DIRECTORY" title="Student record not found" description="This record may have been removed or is not available in the current sample dataset." actions={<button className="button secondary" onClick={() => navigate('/students')}><ArrowLeft size={15}/> Back to students</button>}/></div>
   }
 

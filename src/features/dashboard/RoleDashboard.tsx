@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowRight, ArrowUpRight, BadgeCheck, BookOpen, Building2, CalendarDays, Check, ClipboardList, CreditCard, FileCheck2, FlaskConical, GraduationCap, Library, MessageCircle, ShieldCheck, Users, Wallet } from 'lucide-react'
 import { transactions } from '@/mocks/data'
 import type { Role } from '@/types'
 import { PageHeading } from '@/shared/PageHeading'
 import { getApplicantSession } from '@/features/admissions/applicant-auth'
+import { academicStructureStorageKey, getAcademicStructure } from '@/features/academics/academic-structure'
+import { calendarStorageKey, getCalendarEvents, type CalendarEvent } from '@/features/calendar/calendar-store'
 import './role-dashboard.css'
+import './role-structure-snapshot.css'
 
 type MetricData = { label: string; value: string; note: string; tone: string; icon: ReactNode }
 type DashboardLink = { label: string; description: string; path: string; icon: ReactNode }
@@ -21,6 +24,26 @@ function QuickLinks({ links, onNavigate }: { links: DashboardLink[]; onNavigate:
 
 function Queue({ title, items, onNavigate }: { title: string; items: QueueItem[]; onNavigate: (path: string) => void }) {
   return <section className="card role-queue"><div className="card-head"><div><h2>{title}</h2><p>Priority work for your role</p></div></div>{items.map((item) => <button className="attention-row" key={item.title} onClick={() => onNavigate(item.path)}><i><ClipboardList size={15}/></i><span><b>{item.title}</b><small>{item.detail}</small></span><strong>{item.count}</strong><ArrowRight size={15}/></button>)}</section>
+}
+
+function useAcademicStructureSnapshot() {
+  const [structure, setStructure] = useState(getAcademicStructure)
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => { if (event.key === academicStructureStorageKey) setStructure(getAcademicStructure()) }
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
+  return structure
+}
+
+function useCalendarEventsSnapshot() {
+  const [events, setEvents] = useState<CalendarEvent[]>(getCalendarEvents)
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => { if (event.key === calendarStorageKey) setEvents(getCalendarEvents()) }
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
+  return events
 }
 
 const operationsProfiles: Partial<Record<Role, OperationsProfile>> = {
@@ -58,6 +81,13 @@ const operationsProfiles: Partial<Record<Role, OperationsProfile>> = {
     queueTitle: 'Teaching tasks', items: [{ title: 'Submit attendance', detail: 'CSC 301 and CSC 402', count: '2', path: '/attendance' }, { title: 'Enter examination results', detail: 'First semester submissions', count: '1', path: '/results' }, { title: 'Prepare course materials', detail: 'Teaching spaces for this week', count: '4', path: '/teaching' }],
     links: [{ label: 'My course spaces', description: 'Materials and submissions', path: '/teaching', icon: <BookOpen size={17}/> }, { label: 'Office hours', description: 'Publish availability for students', path: '/office-hours', icon: <CalendarDays size={17}/> }, { label: 'Practice simulations', description: 'Prepare learning activities', path: '/simulations', icon: <FlaskConical size={17}/> }],
     spotlightTitle: 'Next class', spotlight: 'CSC 301 Data Structures is scheduled today at 1:00 PM in Lecture Theatre 2.',
+  },
+  'Class Tutor': {
+    eyebrow: 'COHORT TEACHING', title: 'Class tutor dashboard', description: 'Schedule cohort classes, track attendance and follow up on student learning activities.',
+    metrics: [{ label: 'Assigned cohort', value: '300 Level', note: 'Computer Science', tone: 'blue', icon: <Users size={16}/> }, { label: 'Classes this week', value: '8', note: '2 need scheduling', tone: 'purple', icon: <BookOpen size={16}/> }, { label: 'Attendance follow-ups', value: '3', note: 'students to check in with', tone: 'amber', icon: <ClipboardList size={16}/> }, { label: 'Pending approvals', value: '1', note: 'class schedule awaiting admin', tone: 'green', icon: <CalendarDays size={16}/> }],
+    queueTitle: 'Cohort actions', items: [{ title: 'Schedule a cohort class', detail: 'Submit a class time for administrator approval', count: 'Create', path: '/calendar' }, { title: 'Attendance follow-ups', detail: 'Review cohort attendance and absences', count: '3', path: '/attendance' }, { title: 'Teaching materials', detail: 'Prepare and share course resources', count: '4', path: '/teaching' }],
+    links: [{ label: 'Cohort calendar', description: 'Schedule classes and review approvals', path: '/calendar', icon: <CalendarDays size={17}/> }, { label: 'Student directory', description: 'View students in your cohort', path: '/students', icon: <Users size={17}/> }, { label: 'Attendance', description: 'Take registers and follow up', path: '/attendance', icon: <Check size={17}/> }],
+    spotlightTitle: 'Class scheduling', spotlight: 'Class schedules are sent to the administrator for approval. Students in the selected cohort are notified after approval.',
   },
   'Course Adviser': {
     eyebrow: 'STUDENT ADVISING', title: 'Adviser dashboard', description: 'Support advisees with course registration, progress checks and academic guidance.',
@@ -103,14 +133,24 @@ const operationsProfiles: Partial<Record<Role, OperationsProfile>> = {
   },
 }
 
-function OperationsDashboard({ profile, onNavigate }: { profile: OperationsProfile; onNavigate: (path: string) => void }) {
-  return <div className="page role-dashboard"><PageHeading eyebrow={profile.eyebrow} title={profile.title} description={profile.description} actions={<button className="button secondary" onClick={() => onNavigate(profile.links[0]!.path)}>Open workspace <ArrowRight size={14}/></button>}/><section className="metric-grid role-metrics">{profile.metrics.map((metric) => <MetricCard key={metric.label} metric={metric}/>)}</section><section className="role-dashboard-grid"><Queue title={profile.queueTitle} items={profile.items} onNavigate={onNavigate}/><div className="role-dashboard-side"><section className="card role-spotlight"><span className="role-spotlight-icon"><ShieldCheck size={17}/></span><div><h2>{profile.spotlightTitle}</h2><p>{profile.spotlight}</p></div></section><section className="card role-links-card"><div className="card-head"><div><h2>Quick access</h2><p>Common {profile.eyebrow.toLowerCase()} tasks</p></div></div><QuickLinks links={profile.links} onNavigate={onNavigate}/></section></div></section></div>
+function OperationsDashboard({ profile, actorName, onNavigate }: { profile: OperationsProfile; actorName: string; onNavigate: (path: string) => void }) {
+  const structure = useAcademicStructureSnapshot()
+  const faculties = structure.units.filter((unit) => unit.type.trim().toLowerCase() === 'faculty').length
+  const classEvents = useCalendarEventsSnapshot().filter((event) => event.eventType === 'Class' && event.createdBy === actorName)
+  const metrics = profile.title === 'Class tutor dashboard' ? [
+    { label: 'My published classes', value: String(classEvents.filter((event) => event.status === 'Published').length), note: 'in your cohort schedule', tone: 'blue', icon: <CalendarDays size={16}/> },
+    { label: 'Awaiting approval', value: String(classEvents.filter((event) => event.status === 'Pending approval').length), note: 'admin review required', tone: 'amber', icon: <ClipboardList size={16}/> },
+    { label: 'Returned for changes', value: String(classEvents.filter((event) => event.approvalStatus === 'Rejected').length), note: 'tutor updates requested', tone: 'purple', icon: <Check size={16}/> },
+  ] : profile.metrics
+  return <div className="page role-dashboard"><PageHeading eyebrow={profile.eyebrow} title={profile.title} description={profile.description} actions={<button className="button secondary" onClick={() => onNavigate(profile.links[0]!.path)}>Open workspace <ArrowRight size={14}/></button>}/><section className="metric-grid role-metrics">{metrics.map((metric) => <MetricCard key={metric.label} metric={metric}/>)}</section><section className="card role-structure-snapshot"><div><h2>Institution academic structure</h2><p>Current organization totals</p></div><div className="role-structure-counts"><span><b>{faculties}</b> Faculties</span><span><b>{structure.departments.length}</b> Departments</span><span><b>{structure.programmes.length}</b> Programmes</span><span><b>{structure.units.length - faculties}</b> Other units</span></div></section><section className="role-dashboard-grid"><Queue title={profile.queueTitle} items={profile.items} onNavigate={onNavigate}/><div className="role-dashboard-side"><section className="card role-spotlight"><span className="role-spotlight-icon"><ShieldCheck size={17}/></span><div><h2>{profile.spotlightTitle}</h2><p>{profile.spotlight}</p></div></section><section className="card role-links-card"><div className="card-head"><div><h2>Quick access</h2><p>Common {profile.eyebrow.toLowerCase()} tasks</p></div></div><QuickLinks links={profile.links} onNavigate={onNavigate}/></section></div></section></div>
 }
 
 function PortalDashboard({ role, onNavigate }: { role: 'Student' | 'Parent / Sponsor' | 'Alumnus'; onNavigate: (path: string) => void }) {
   const student = role === 'Student'
+  const admittedApplicant = student && getApplicantSession()?.status === 'Accepted' ? getApplicantSession() : null
   const sponsor = role === 'Parent / Sponsor'
   const metrics: MetricData[] = student ? [
+    ...(admittedApplicant ? [{ label: 'Admission status', value: 'Accepted', note: admittedApplicant.programme, tone: 'green', icon: <GraduationCap size={16}/> }] : []),
     { label: 'Registered courses', value: '6', note: '2026/2027 first semester', tone: 'blue', icon: <BookOpen size={16}/> },
     { label: 'Attendance', value: '94%', note: 'above the 75% requirement', tone: 'green', icon: <Check size={16}/> },
     { label: 'Outstanding fees', value: '₦85,000', note: 'tuition balance', tone: 'amber', icon: <Wallet size={16}/> },
@@ -124,7 +164,7 @@ function PortalDashboard({ role, onNavigate }: { role: 'Student' | 'Parent / Spo
     { label: 'Alumni events', value: '3', note: 'upcoming this term', tone: 'purple', icon: <CalendarDays size={16}/> },
   ]
   const title = student ? 'My learning dashboard' : sponsor ? 'Student account overview' : 'Alumni dashboard'
-  const description = student ? 'Your courses, academic progress and next steps for the semester.' : sponsor ? 'A clear view of your linked student’s fees, key dates and payment activity.' : 'Keep your alumni profile, academic documents and university connections up to date.'
+  const description = student ? admittedApplicant ? `Welcome, ${admittedApplicant.name}. Your admission to ${admittedApplicant.programme} is accepted and student access is active.` : 'Your courses, academic progress and next steps for the semester.' : sponsor ? 'A clear view of your linked student’s fees, key dates and payment activity.' : 'Keep your alumni profile, academic documents and university connections up to date.'
   const links: DashboardLink[] = student ? [
     { label: 'Course registration', description: 'Review your semester course plan', path: '/registration', icon: <ClipboardList size={17}/> },
     { label: 'Results & transcripts', description: 'Check published results', path: '/results', icon: <FileCheck2 size={17}/> },
@@ -157,14 +197,16 @@ function PortalDashboard({ role, onNavigate }: { role: 'Student' | 'Parent / Spo
 function ApplicantDashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
   const applicant = getApplicantSession()
   const status = applicant?.status ?? 'Under review'
-  const offered = status === 'Offer issued'
-  const statusTone = offered ? 'success' : status === 'Under review' ? 'pending' : 'neutral'
+  const offered = status === 'Offer issued' || status === 'Accepted'
+  const currentStage = status === 'Payment required' ? 'Application fee payment' : status === 'Documents needed' ? 'Documents required' : status === 'Under review' ? 'Application review' : status === 'Offer issued' ? 'Admission offer' : status === 'Accepted' ? 'Admission accepted' : 'Decision complete'
+  const progress = status === 'Accepted' || status === 'Declined' ? 100 : status === 'Offer issued' ? 85 : status === 'Documents needed' ? 45 : status === 'Payment required' ? 30 : 68
+  const statusTone = offered ? 'success' : status === 'Under review' || status === 'Payment required' ? 'pending' : 'neutral'
   const links: DashboardLink[] = [
     { label: 'My application', description: 'Review your submitted details', path: '/my-application', icon: <FileCheck2 size={17}/> },
     { label: 'Application progress', description: 'Check review and document status', path: '/my-application', icon: <ClipboardList size={17}/> },
     { label: 'Important dates', description: 'View admissions deadlines', path: '/calendar', icon: <CalendarDays size={17}/> },
   ]
-  return <div className="page role-dashboard applicant-dashboard"><PageHeading eyebrow="APPLICANT PORTAL" title="Your application" description={applicant ? `Welcome back, ${applicant.name}. Follow your ${applicant.programme} application progress.` : 'Follow your admission progress and keep your application details up to date.'} actions={<button className="button primary" onClick={() => onNavigate('/my-application')}>View application <ArrowRight size={14}/></button>}/><section className="applicant-status-card card"><div className="applicant-status-copy"><span className={`badge ${statusTone}`}>{status}</span><h2>Application received</h2><p>{applicant ? `${applicant.programme} ? ${applicant.cycleTitle}` : 'Computer Science ? 2026/2027 admission cycle'}</p><div className="applicant-progress" role="progressbar" aria-label="Application progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={68}><i style={{ width: '68%' }}/></div><small>3 of 4 application stages complete</small></div><div className="applicant-step-list"><div className="complete"><Check size={15}/><span><b>Application submitted</b><small>{applicant?.submitted ?? '28 November 2026'}</small></span></div><div className="complete"><Check size={15}/><span><b>Account created</b><small>Applicant portal active</small></span></div><div className={status === 'Under review' ? 'current' : 'complete'}>{status === 'Under review' ? <span>3</span> : <Check size={15}/>}<span><b>Faculty review</b><small>{status === 'Under review' ? 'Decision pending' : 'Review updated'}</small></span></div><div className={offered ? 'complete' : ''}>{offered ? <Check size={15}/> : <span>4</span>}<span><b>Admission decision</b><small>{offered ? 'Your offer is ready' : 'We will notify you when it is ready'}</small></span></div></div></section><section className="role-dashboard-grid"><Queue title="Application checklist" items={[{ title: 'Application status', detail: applicant ? `Current status: ${status}` : 'Your application is with the admissions team', count: status, path: '/my-application' }, { title: 'Review your submitted details', detail: 'Check your contact and programme information', count: 'View', path: '/my-application' }]} onNavigate={onNavigate}/><section className="card role-links-card"><div className="card-head"><div><h2>Applicant resources</h2><p>Application support and key dates</p></div></div><QuickLinks links={links} onNavigate={onNavigate}/></section></section></div>
+  return <div className="page role-dashboard applicant-dashboard"><PageHeading eyebrow="APPLICANT PORTAL" title="Your application" description={applicant ? `Welcome back, ${applicant.name}. Follow your ${applicant.programme} application progress.` : 'Follow your admission progress and keep your application details up to date.'} actions={<button className="button primary" onClick={() => onNavigate('/my-application')}>View application <ArrowRight size={14}/></button>}/><section className="applicant-status-card card"><div className="applicant-status-copy"><span className={`badge ${statusTone}`}>{status}</span><h2>{currentStage}</h2><p>{applicant ? `${applicant.programme} · ${applicant.cycleTitle}` : 'Computer Science · 2026/2027 admission cycle'}</p><div className="applicant-progress" role="progressbar" aria-label="Application progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><i style={{ width: `${progress}%` }}/></div><small>{status === 'Accepted' ? 'Admission accepted · student access active' : status === 'Declined' ? 'Decision complete' : status === 'Offer issued' ? 'Offer issued · response required' : status === 'Documents needed' ? 'Action required · submit requested documents' : status === 'Payment required' ? `Pay ${applicant?.currency ?? 'NGN'} ${(applicant?.feeAmount ?? 0).toLocaleString('en-NG')} to submit your application` : 'Application under review'}</small></div><div className="applicant-step-list"><div className={status === 'Payment required' ? 'current' : 'complete'}>{status === 'Payment required' ? <span>1</span> : <Check size={15}/>}<span><b>Application fee</b><small>{status === 'Payment required' ? 'Payment required' : applicant?.feeStatus === 'Paid' ? 'Paid' : 'No fee required'}</small></span></div><div className={status === 'Documents needed' ? 'current' : status === 'Payment required' ? '' : 'complete'}>{status === 'Documents needed' || status === 'Payment required' ? <span>2</span> : <Check size={15}/>}<span><b>Initial screening</b><small>{status === 'Payment required' ? 'Begins after payment' : status === 'Documents needed' ? 'Documents requested' : 'Completed'}</small></span></div><div className={status === 'Under review' ? 'current' : 'complete'}>{status === 'Under review' ? <span>3</span> : <Check size={15}/>}<span><b>Admissions review</b><small>{status === 'Under review' ? 'In progress' : 'Review updated'}</small></span></div><div className={offered || status === 'Declined' ? 'complete' : ''}>{offered || status === 'Declined' ? <Check size={15}/> : <span>4</span>}<span><b>Admission decision</b><small>{status === 'Accepted' ? 'Accepted · student access active' : status === 'Offer issued' ? 'Offer is ready' : status === 'Declined' ? 'Decision complete' : 'Decision pending'}</small></span></div></div></section><section className="role-dashboard-grid"><Queue title="Application checklist" items={[{ title: 'Application status', detail: applicant ? `Current stage: ${currentStage}` : 'Your application is with the admissions team', count: status, path: '/my-application' }, { title: 'Review your submitted details', detail: 'Check your contact and programme information', count: 'View', path: '/my-application' }]} onNavigate={onNavigate}/><section className="card role-links-card"><div className="card-head"><div><h2>Applicant resources</h2><p>Application support and key dates</p></div></div><QuickLinks links={links} onNavigate={onNavigate}/></section></section></div>
 }
 
 function FinanceDashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
@@ -181,11 +223,11 @@ function FinanceDashboard({ onNavigate }: { onNavigate: (path: string) => void }
   ].map((metric) => <MetricCard key={metric.label} metric={metric}/>)}</section><section className="finance-dashboard-grid"><div className="card finance-progress-card"><div className="card-head"><div><h2>Collection progress</h2><p>First semester 2026/2027</p></div><button className="text-link" onClick={() => onNavigate('/finance')}>View finance <ArrowRight size={14}/></button></div><div className="finance-progress-value"><b>₦842.6m</b><span>of ₦1.2bn billed</span></div><div className="finance-progress-track"><i style={{ width: '68%' }}/></div><div className="finance-progress-legend"><span>68% collected</span><span>32% outstanding</span></div><div className="finance-summary-list"><div><span>Successful payments</span><b>10,982</b></div><div><span>Pending reconciliation</span><b>206</b></div><div><span>Invoices awaiting payment</span><b>1,652</b></div></div></div><section className="card role-links-card"><div className="card-head"><div><h2>Finance workspace</h2><p>Common Bursar tasks</p></div></div><QuickLinks links={links} onNavigate={onNavigate}/></section></section><section className="card directory finance-recent"><div className="directory-head"><div><h2>Recent transactions</h2><p>Latest payments and invoices</p></div><button className="text-link" onClick={() => onNavigate('/finance')}>View all <ArrowRight size={14}/></button></div><div className="table-scroll"><table><thead><tr><th>STUDENT</th><th>PAYMENT FOR</th><th>AMOUNT</th><th>STATUS</th><th>TIME</th></tr></thead><tbody>{transactions.slice(0, 5).map((transaction) => <tr key={transaction.id}><td><b>{transaction.name}</b><small>{transaction.id}</small></td><td>{transaction.purpose}</td><td className="amount">₦{transaction.amount.toLocaleString('en-NG')}</td><td><span className={`badge ${transaction.status === 'Successful' ? 'success' : 'pending'}`}>{transaction.status}</span></td><td className="muted">{transaction.time}</td></tr>)}</tbody></table></div></section></div>
 }
 
-export function RoleDashboard({ role, onNavigate }: { role: Role; onNavigate: (path: string) => void }) {
+export function RoleDashboard({ role, actorName = role, onNavigate }: { role: Role; actorName?: string; onNavigate: (path: string) => void }) {
   if (role === 'Student' || role === 'Parent / Sponsor' || role === 'Alumnus') return <PortalDashboard role={role} onNavigate={onNavigate}/>
   if (role === 'Applicant') return <ApplicantDashboard onNavigate={onNavigate}/>
   if (role === 'Finance Officer' || role === 'Bursar') return <FinanceDashboard onNavigate={onNavigate}/>
   const profile = operationsProfiles[role]
-  if (profile) return <OperationsDashboard profile={profile} onNavigate={onNavigate}/>
-  return <OperationsDashboard profile={operationsProfiles.Registrar!} onNavigate={onNavigate}/>
+  if (profile) return <OperationsDashboard profile={profile} actorName={actorName} onNavigate={onNavigate}/>
+  return <OperationsDashboard profile={operationsProfiles.Registrar!} actorName={actorName} onNavigate={onNavigate}/>
 }
