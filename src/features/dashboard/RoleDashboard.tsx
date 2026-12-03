@@ -5,9 +5,11 @@ import type { Role } from '@/types'
 import { PageHeading } from '@/shared/PageHeading'
 import { getApplicantSession } from '@/features/admissions/applicant-auth'
 import { academicStructureStorageKey, getAcademicStructure } from '@/features/academics/academic-structure'
-import { calendarStorageKey, getCalendarEvents, type CalendarEvent } from '@/features/calendar/calendar-store'
 import './role-dashboard.css'
 import './role-structure-snapshot.css'
+import { getAssignedProgrammes } from '@/features/academics/tutor-assignments'
+import { getCourseOfferings, getCourseRegistrations } from '@/features/registration/registration-store'
+import { students } from '@/mocks/data'
 
 type MetricData = { label: string; value: string; note: string; tone: string; icon: ReactNode }
 type DashboardLink = { label: string; description: string; path: string; icon: ReactNode }
@@ -34,16 +36,6 @@ function useAcademicStructureSnapshot() {
     return () => window.removeEventListener('storage', refresh)
   }, [])
   return structure
-}
-
-function useCalendarEventsSnapshot() {
-  const [events, setEvents] = useState<CalendarEvent[]>(getCalendarEvents)
-  useEffect(() => {
-    const refresh = (event: StorageEvent) => { if (event.key === calendarStorageKey) setEvents(getCalendarEvents()) }
-    window.addEventListener('storage', refresh)
-    return () => window.removeEventListener('storage', refresh)
-  }, [])
-  return events
 }
 
 const operationsProfiles: Partial<Record<Role, OperationsProfile>> = {
@@ -79,7 +71,7 @@ const operationsProfiles: Partial<Record<Role, OperationsProfile>> = {
     eyebrow: 'TEACHING WORKSPACE', title: 'Lecturer dashboard', description: 'Your courses, upcoming classes and teaching tasks for this semester.',
     metrics: [{ label: 'My courses', value: '4', note: 'this semester', tone: 'blue', icon: <BookOpen size={16}/> }, { label: 'Students enrolled', value: '286', note: 'across all courses', tone: 'purple', icon: <Users size={16}/> }, { label: 'Registers due', value: '2', note: 'today', tone: 'amber', icon: <ClipboardList size={16}/> }],
     queueTitle: 'Teaching tasks', items: [{ title: 'Submit attendance', detail: 'CSC 301 and CSC 402', count: '2', path: '/attendance' }, { title: 'Enter examination results', detail: 'First semester submissions', count: '1', path: '/results' }, { title: 'Prepare course materials', detail: 'Teaching spaces for this week', count: '4', path: '/teaching' }],
-    links: [{ label: 'My course spaces', description: 'Materials and submissions', path: '/teaching', icon: <BookOpen size={17}/> }, { label: 'Office hours', description: 'Publish availability for students', path: '/office-hours', icon: <CalendarDays size={17}/> }, { label: 'Practice simulations', description: 'Prepare learning activities', path: '/simulations', icon: <FlaskConical size={17}/> }],
+    links: [{ label: 'My course spaces', description: 'Materials and submissions', path: '/teaching', icon: <BookOpen size={17}/> }, { label: 'Office hours', description: 'Publish availability for students', path: '/office-hours', icon: <CalendarDays size={17}/> }],
     spotlightTitle: 'Next class', spotlight: 'CSC 301 Data Structures is scheduled today at 1:00 PM in Lecture Theatre 2.',
   },
   'Class Tutor': {
@@ -136,13 +128,19 @@ const operationsProfiles: Partial<Record<Role, OperationsProfile>> = {
 function OperationsDashboard({ profile, actorName, onNavigate }: { profile: OperationsProfile; actorName: string; onNavigate: (path: string) => void }) {
   const structure = useAcademicStructureSnapshot()
   const faculties = structure.units.filter((unit) => unit.type.trim().toLowerCase() === 'faculty').length
-  const classEvents = useCalendarEventsSnapshot().filter((event) => event.eventType === 'Class' && event.createdBy === actorName)
-  const metrics = profile.title === 'Class tutor dashboard' ? [
-    { label: 'My published classes', value: String(classEvents.filter((event) => event.status === 'Published').length), note: 'in your cohort schedule', tone: 'blue', icon: <CalendarDays size={16}/> },
-    { label: 'Awaiting approval', value: String(classEvents.filter((event) => event.status === 'Pending approval').length), note: 'admin review required', tone: 'amber', icon: <ClipboardList size={16}/> },
-    { label: 'Returned for changes', value: String(classEvents.filter((event) => event.approvalStatus === 'Rejected').length), note: 'tutor updates requested', tone: 'purple', icon: <Check size={16}/> },
+  const isClassTutor = profile.title === 'Class tutor dashboard'
+  const assignedProgrammes = isClassTutor ? getAssignedProgrammes(actorName) : []
+  const assignedCourses = isClassTutor ? getCourseOfferings().filter((course) => assignedProgrammes.includes(course.programme)) : []
+  const assignedCourseIds = new Set(assignedCourses.map((course) => course.id))
+  const assignedRegistrations = isClassTutor ? getCourseRegistrations().filter((registration) => assignedProgrammes.includes(registration.programme) && assignedCourseIds.has(registration.courseId)) : []
+  const assignedStudents = isClassTutor ? students.filter((student) => assignedProgrammes.includes(student.programme)).length : 0
+  const metrics = isClassTutor ? [
+    { label: 'Assigned programmes', value: String(assignedProgrammes.length), note: assignedProgrammes.join(', ') || 'No assignment configured', tone: 'blue', icon: <GraduationCap size={16}/> },
+    { label: 'Courses in scope', value: String(assignedCourses.length), note: 'across assigned programmes', tone: 'purple', icon: <BookOpen size={16}/> },
+    { label: 'Students in scope', value: String(assignedStudents), note: 'in the student directory', tone: 'green', icon: <Users size={16}/> },
+    { label: 'Course enrolments', value: String(assignedRegistrations.length), note: 'approved and pending registrations', tone: 'amber', icon: <ClipboardList size={16}/> },
   ] : profile.metrics
-  return <div className="page role-dashboard"><PageHeading eyebrow={profile.eyebrow} title={profile.title} description={profile.description} actions={<button className="button secondary" onClick={() => onNavigate(profile.links[0]!.path)}>Open workspace <ArrowRight size={14}/></button>}/><section className="metric-grid role-metrics">{metrics.map((metric) => <MetricCard key={metric.label} metric={metric}/>)}</section><section className="card role-structure-snapshot"><div><h2>Institution academic structure</h2><p>Current organization totals</p></div><div className="role-structure-counts"><span><b>{faculties}</b> Faculties</span><span><b>{structure.departments.length}</b> Departments</span><span><b>{structure.programmes.length}</b> Programmes</span><span><b>{structure.units.length - faculties}</b> Other units</span></div></section><section className="role-dashboard-grid"><Queue title={profile.queueTitle} items={profile.items} onNavigate={onNavigate}/><div className="role-dashboard-side"><section className="card role-spotlight"><span className="role-spotlight-icon"><ShieldCheck size={17}/></span><div><h2>{profile.spotlightTitle}</h2><p>{profile.spotlight}</p></div></section><section className="card role-links-card"><div className="card-head"><div><h2>Quick access</h2><p>Common {profile.eyebrow.toLowerCase()} tasks</p></div></div><QuickLinks links={profile.links} onNavigate={onNavigate}/></section></div></section></div>
+  return <div className="page role-dashboard"><PageHeading eyebrow={profile.eyebrow} title={profile.title} description={isClassTutor ? assignedProgrammes.length ? `Your teaching workspace is limited to ${assignedProgrammes.join(', ')}.` : 'No programmes are assigned to your profile yet. Ask an administrator to configure your teaching assignment.' : profile.description} actions={<button className="button secondary" onClick={() => onNavigate(profile.links[0]!.path)}>Open workspace <ArrowRight size={14}/></button>}/><section className="metric-grid role-metrics">{metrics.map((metric) => <MetricCard key={metric.label} metric={metric}/>)}</section>{!isClassTutor && <section className="card role-structure-snapshot"><div><h2>Institution academic structure</h2><p>Current organization totals</p></div><div className="role-structure-counts"><span><b>{faculties}</b> Faculties</span><span><b>{structure.departments.length}</b> Departments</span><span><b>{structure.programmes.length}</b> Programmes</span><span><b>{structure.units.length - faculties}</b> Other units</span></div></section>}<section className="role-dashboard-grid"><Queue title={profile.queueTitle} items={profile.items} onNavigate={onNavigate}/><div className="role-dashboard-side"><section className="card role-spotlight"><span className="role-spotlight-icon"><ShieldCheck size={17}/></span><div><h2>{profile.spotlightTitle}</h2><p>{isClassTutor ? 'Only students, courses, enrolments and attendance from your assigned programmes are available in your workspaces.' : profile.spotlight}</p></div></section><section className="card role-links-card"><div className="card-head"><div><h2>Quick access</h2><p>Common {profile.eyebrow.toLowerCase()} tasks</p></div></div><QuickLinks links={profile.links} onNavigate={onNavigate}/></section></div></section></div>
 }
 
 function PortalDashboard({ role, onNavigate }: { role: 'Student' | 'Parent / Sponsor' | 'Alumnus'; onNavigate: (path: string) => void }) {
@@ -168,7 +166,6 @@ function PortalDashboard({ role, onNavigate }: { role: 'Student' | 'Parent / Spo
   const links: DashboardLink[] = student ? [
     { label: 'Course registration', description: 'Review your semester course plan', path: '/registration', icon: <ClipboardList size={17}/> },
     { label: 'Results & transcripts', description: 'Check published results', path: '/results', icon: <FileCheck2 size={17}/> },
-    { label: 'CephasSave', description: 'Track your tuition savings goal', path: '/save', icon: <Wallet size={17}/> },
   ] : sponsor ? [
     { label: 'Fee statement', description: 'Review charges and payments', path: '/finance', icon: <CreditCard size={17}/> },
     { label: 'Academic calendar', description: 'See important term dates', path: '/calendar', icon: <CalendarDays size={17}/> },

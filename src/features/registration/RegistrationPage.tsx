@@ -59,9 +59,9 @@ export default function RegistrationPage({ role, actorName = role }: { role: str
   const isStudent = role === 'Student'
   const canReview = ['Institution Administrator', 'Registrar', 'Dean', 'HOD', 'Course Adviser'].includes(role)
   const canManageCourses = role === 'Institution Administrator' || role === 'Registrar'
-  const assignedProgrammes = role === 'Class Tutor' ? getAssignedProgrammes(actorName) : []
-  const scopedOfferings = role === 'Class Tutor' ? offerings.filter((course) => assignedProgrammes.includes(course.programme)) : offerings
-  const scopedRegistrations = role === 'Class Tutor' ? registrations.filter((registration) => assignedProgrammes.includes(registration.programme)) : registrations
+  const assignedProgrammes = useMemo(() => role === 'Class Tutor' ? getAssignedProgrammes(actorName) : [], [role, actorName])
+  const scopedOfferings = useMemo(() => role === 'Class Tutor' ? offerings.filter((course) => assignedProgrammes.includes(course.programme)) : offerings, [role, offerings, assignedProgrammes])
+  const scopedRegistrations = useMemo(() => role === 'Class Tutor' ? registrations.filter((registration) => assignedProgrammes.includes(registration.programme)) : registrations, [role, registrations, assignedProgrammes])
   const applicant = isStudent ? getApplicantSession() : null
   const student = applicant?.status === 'Accepted'
     ? { id: applicant.applicationId, name: applicant.name, programme: applicant.programme, level: '100 Level' }

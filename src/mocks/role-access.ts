@@ -6,7 +6,7 @@ const rolePaths: Partial<Record<Role, string[]>> = {
   Dean: ['/', '/calendar', '/students', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/results', '/quality', '/reports'],
   HOD: ['/', '/calendar', '/students', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/results', '/office-hours'],
   'Class Tutor': ['/', '/calendar', '/students', '/academics', '/registration', '/teaching', '/attendance', '/examinations'],
-  Lecturer: ['/', '/calendar', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/results', '/office-hours', '/simulations'],
+  Lecturer: ['/', '/calendar', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/results', '/office-hours'],
   'Course Adviser': ['/', '/calendar', '/students', '/academics', '/registration', '/teaching', '/examinations', '/results', '/office-hours'],
   'Finance Officer': ['/', '/calendar', '/finance', '/reports'],
   Bursar: ['/', '/calendar', '/finance', '/reports'],
@@ -15,7 +15,7 @@ const rolePaths: Partial<Record<Role, string[]>> = {
   'Research Officer': ['/', '/calendar', '/research', '/library', '/reports'],
   'QA Officer': ['/', '/calendar', '/quality', '/academics', '/results', '/reports'],
   Applicant: ['/', '/calendar', '/my-application'],
-  Student: ['/', '/calendar', '/my-application', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/results', '/save', '/deferments', '/counselling', '/simulations'],
+  Student: ['/', '/calendar', '/my-application', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/results', '/deferments', '/counselling'],
   'Parent / Sponsor': ['/', '/calendar', '/finance', '/results'],
   Alumnus: ['/', '/calendar', '/results', '/library', '/communication'],
 }

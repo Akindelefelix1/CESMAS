@@ -36,8 +36,8 @@ export default function StudentsPage({ role, actorName = '' }: { role?: Role; ac
     if (editStudentFromNavigation) navigate(location.pathname, { replace: true, state: null })
   }, [editStudentFromNavigation, location.key, location.pathname, location.state, navigate])
 
-  const assignedProgrammes = role === 'Class Tutor' ? getAssignedProgrammes(actorName) : []
-  const scopedRecords = role === 'Class Tutor' ? records.filter((student) => assignedProgrammes.includes(student.programme)) : records
+  const assignedProgrammes = useMemo(() => role === 'Class Tutor' ? getAssignedProgrammes(actorName) : [], [role, actorName])
+  const scopedRecords = useMemo(() => role === 'Class Tutor' ? records.filter((student) => assignedProgrammes.includes(student.programme)) : records, [role, records, assignedProgrammes])
   const filtered = useMemo(() => scopedRecords.filter((student) =>
     `${student.name} ${student.id} ${student.programme}`.toLowerCase().includes(query.trim().toLowerCase())
     && (status === 'All statuses' || student.status === status)

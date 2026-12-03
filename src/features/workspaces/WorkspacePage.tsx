@@ -34,10 +34,8 @@ export default function WorkspacePage({ definition }: WorkspacePageProps) {
             ? { path: '/examinations', label: 'View examination schedule' }
             : definition.path === '/library'
               ? { path: '/teaching', label: 'Open teaching courses' }
-              : definition.path === '/deferments'
-                ? { path: '/students', label: 'Open student directory' }
-                : definition.path === '/hr' || definition.path === '/research'
-                  ? { path: '/reports', label: 'View institutional reports' }
+              : definition.path === '/hr' || definition.path === '/research'
+                ? { path: '/reports', label: 'View institutional reports' }
           : null;
   const filtered = useMemo(() => records
     .filter((record) => `${record.id} ${record.name} ${record.detail}`.toLowerCase().includes(search.toLowerCase()))

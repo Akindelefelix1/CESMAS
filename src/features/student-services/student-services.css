@@ -5,30 +5,13 @@
 .privacy-banner small{font-size:10px;line-height:1.5;color:var(--muted)}
 .counsellor-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:16px}
 .counsellor-card{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:17px}
-.counsellor-avatar,.simulation-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#f2efff;color:#795dcb}
+.counsellor-avatar{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#f2efff;color:#795dcb}
 .counsellor-card h2{margin:13px 0 4px;font:700 13px Manrope,sans-serif;color:var(--ink)}
 .counsellor-card p{margin:0;color:var(--muted);font-size:10px}
 .counsellor-card>small{display:flex;align-items:center;gap:6px;margin:14px 0 15px;color:#68758c;font-size:10px}
 .counsellor-card .button{width:100%;margin-top:auto}
 .counselling-history{margin-top:0}
-.simulation-intro{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;margin-bottom:14px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
-.simulation-intro>div{display:flex;align-items:center;gap:11px;min-width:0;color:#795dcb}
-.simulation-intro>div>span{display:flex;flex-direction:column;gap:4px;min-width:0}
-.simulation-intro b{font-size:11px;color:var(--ink)}
-.simulation-intro small{font-size:10px;line-height:1.45;color:var(--muted)}
-.simulation-intro .select-small{flex:0 0 auto}
-.simulation-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
-.simulation-card{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:17px}
-.simulation-icon{background:#edf2ff;color:#4169e1}
-.simulation-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:14px 0 8px;color:#77839a;font-size:9px}
-.simulation-meta>span:last-child{display:flex;align-items:center;gap:5px}
-.simulation-card h2{margin:0;color:var(--ink);font:700 13px/1.45 Manrope,sans-serif;letter-spacing:-.15px}
-.simulation-card p{min-height:34px;margin:7px 0 15px;color:var(--muted);font-size:10px;line-height:1.55}
-.simulation-card>.button{width:100%;margin-top:auto}
-.simulation-progress{height:5px;width:100%;overflow:hidden;margin:-5px 0 14px;border-radius:99px;background:var(--border)}
-.simulation-progress i{display:block;width:50%;height:100%;border-radius:inherit;background:#4169e1}
 .dark .privacy-banner{border-color:#344263;background:linear-gradient(100deg,#202b43,var(--surface));color:#9eb2ff}
 .dark .counsellor-avatar{background:#342d4c;color:#c0aaff}
-.dark .simulation-icon{background:#273451;color:#9eb2ff}
-@media(max-width:900px){.counsellor-grid,.simulation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.counsellor-grid,.simulation-grid{grid-template-columns:1fr;gap:9px}.counsellor-card,.simulation-card{padding:14px}.counsellor-card{display:grid;grid-template-columns:40px 1fr;column-gap:11px;align-items:center}.counsellor-avatar{grid-row:1/4}.counsellor-card h2{margin:0}.counsellor-card p{margin-top:3px}.counsellor-card>small{margin:12px 0;grid-column:1/-1}.counsellor-card .button{grid-column:1/-1}.privacy-banner{align-items:flex-start;padding:12px}.simulation-intro{align-items:stretch;flex-direction:column;padding:12px}.simulation-intro .select-small{width:100%}.simulation-card p{min-height:0}}
+@media(max-width:900px){.counsellor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.counsellor-grid{grid-template-columns:1fr;gap:9px}.counsellor-card{padding:14px}.counsellor-card{display:grid;grid-template-columns:40px 1fr;column-gap:11px;align-items:center}.counsellor-avatar{grid-row:1/4}.counsellor-card h2{margin:0}.counsellor-card p{margin-top:3px}.counsellor-card>small{margin:12px 0;grid-column:1/-1}.counsellor-card .button{grid-column:1/-1}.privacy-banner{align-items:flex-start;padding:12px}}
