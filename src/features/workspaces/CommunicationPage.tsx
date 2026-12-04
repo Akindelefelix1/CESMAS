@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bell, Mail, MessageSquare, Plus, Send } from 'lucide-react'
+import { Bell, Mail, MessageSquare, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeading } from '@/shared/PageHeading'
 import { getAcademicStructure } from '@/features/academics/academic-structure'
