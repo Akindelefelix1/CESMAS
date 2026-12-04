@@ -1,10 +1,10 @@
 import { ArrowLeft, ArrowUpRight, Banknote, Check, ChevronRight, CircleDollarSign, Clock3, FileCheck2, Hash, ReceiptText, UserRound } from 'lucide-react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { transactions } from '@/mocks/data'
 import { PageHeading } from '@/shared/PageHeading'
+import { getFinanceTransactions, type FinanceTransaction } from './finance-store'
 import './transaction-detail.css'
 
-type Transaction = typeof transactions[number] & { id?: string }
+type Transaction = FinanceTransaction
 function routeId(transaction: Transaction) { return (transaction.id ?? transaction.name.replaceAll(' ', '-')).replaceAll('/', '-') }
 
 export default function TransactionDetailPage() {
@@ -12,7 +12,7 @@ export default function TransactionDetailPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const routeState = location.state as { transaction?: Transaction } | null
-  const transaction = routeState?.transaction ?? transactions.find((item) => routeId(item) === transactionId)
+  const transaction = routeState?.transaction ?? getFinanceTransactions().find((item) => routeId(item) === transactionId)
   if (!transaction) return <div className="page"><PageHeading eyebrow="FINANCE" title="Transaction not found" description="This transaction is not available in the current sample dataset." actions={<button className="button secondary" onClick={() => navigate('/finance')}><ArrowLeft size={15}/> Finance</button>}/></div>
 
   const successful = transaction.status === 'Successful'
