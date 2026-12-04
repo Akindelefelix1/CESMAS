@@ -73,6 +73,11 @@
 .app.dark{--shell-shadow:0 1px 3px #00000018}
 .topbar{height:60px}
 .nav-group{margin-top:10px;margin-bottom:20px}
+.nav-group-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border:0;border-radius:6px;background:transparent;text-align:left;cursor:pointer;font:inherit;letter-spacing:.55px}
+.nav-group-toggle svg{transition:transform .18s ease;color:#9aa4b2}
+.nav-group.closed .nav-group-toggle svg{transform:rotate(-90deg)}
+.nav-group-toggle:hover{background:#f5f7fa}
+.app.dark .nav-group-toggle:hover{background:#1b2637}
 .nav-link{height:39px;border-radius:7px}
 .page-heading{margin-bottom:23px}
 .page-heading h1{font-family:inherit;font-size:25px;line-height:1.25;letter-spacing:-.45px}
