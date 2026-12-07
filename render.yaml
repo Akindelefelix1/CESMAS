@@ -4,6 +4,9 @@ services:
     runtime: static
     buildCommand: npm install && npm run build
     staticPublishPath: dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://cesmas-api.onrender.com/api/v1
     routes:
       - type: rewrite
         source: /*

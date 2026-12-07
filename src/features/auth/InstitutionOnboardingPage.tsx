@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Building2, GraduationCap, MailCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, Eye, EyeOff, GraduationCap, MailCheck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { saveApiAuth, type AuthResponse } from './api-auth'
 import './institution-onboarding.css'
@@ -72,6 +72,8 @@ function responseMessage(result: ApiError): string {
 export function InstitutionOnboardingPage() {
   const [form, setForm] = useState(initial)
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [otherState, setOtherState] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -188,6 +190,40 @@ export function InstitutionOnboardingPage() {
     </label>
   )
 
+  const passwordField = (
+    id: string,
+    label: string,
+    value: string,
+    visible: boolean,
+    onChange: (value: string) => void,
+    onToggle: () => void,
+  ) => (
+    <label className="form-label onboarding-field">
+      <span>{label}<span className="required-mark" aria-hidden="true"> *</span></span>
+      <span className="onboarding-password-input">
+        <input
+          id={id}
+          autoComplete="new-password"
+          type={visible ? 'text' : 'password'}
+          minLength={12}
+          required
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <button
+          type="button"
+          className="password-visibility-toggle"
+          aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          aria-pressed={visible}
+          aria-controls={id}
+          onClick={onToggle}
+        >
+          {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+        </button>
+      </span>
+    </label>
+  )
+
   return (
     <main className="public-access institution-onboarding">
       <header className="public-access-header">
@@ -300,18 +336,8 @@ export function InstitutionOnboardingPage() {
                 <div className="onboarding-fields">
                   {field('ownerName', 'Administrator full name')}
                   {field('ownerEmail', 'Administrator email', 'email')}
-                  {field('ownerPassword', 'Password (at least 12 characters)', 'password', true, 12)}
-                  <label className="form-label onboarding-field">
-                    <span>Confirm password<span className="required-mark" aria-hidden="true"> *</span></span>
-                    <input
-                      autoComplete="new-password"
-                      type="password"
-                      minLength={12}
-                      required
-                      value={confirmPassword}
-                      onChange={(event) => setConfirmPassword(event.target.value)}
-                    />
-                  </label>
+                  {passwordField('owner-password', 'Password (at least 12 characters)', form.ownerPassword, showPassword, (value) => update('ownerPassword', value), () => setShowPassword((shown) => !shown))}
+                  {passwordField('confirm-owner-password', 'Confirm password', confirmPassword, showConfirmPassword, setConfirmPassword, () => setShowConfirmPassword((shown) => !shown))}
                 </div>
               </section>
 

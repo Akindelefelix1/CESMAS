@@ -209,6 +209,39 @@
   color: #a1aabc;
 }
 
+.onboarding-password-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.institution-onboarding .onboarding-password-input input {
+  padding-right: 42px;
+}
+
+.institution-onboarding .password-visibility-toggle {
+  position: absolute;
+  right: 5px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #77839a;
+}
+
+.institution-onboarding .password-visibility-toggle:hover {
+  background: #edf2ff;
+  color: #4169e1;
+}
+
+.institution-onboarding .password-visibility-toggle:focus-visible {
+  outline: 2px solid #7894f2;
+  outline-offset: 1px;
+}
+
 .onboarding-actions {
   display: flex;
   align-items: center;

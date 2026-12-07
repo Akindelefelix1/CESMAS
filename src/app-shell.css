@@ -1,9 +1,12 @@
 .profile-menu-wrap{position:relative}
 .profile-menu-wrap .top-avatar{border:0;cursor:pointer}
-.profile-pop{width:210px;display:flex;flex-direction:column;gap:5px}
-.profile-pop>b{font-size:12px}
-.profile-pop>p{font-size:10px;color:var(--muted);margin:0 0 6px}
-.profile-pop>button{border:0;background:transparent;color:var(--ink);text-align:left;padding:8px 7px;border-radius:5px;font-size:11px}
+.profile-pop{width:250px;display:flex;flex-direction:column;gap:5px;font-size:12px}
+.profile-pop>b,.profile-pop>p,.profile-pop>label,.profile-pop>select,.profile-pop>button{font-size:inherit}
+.profile-pop>b{font-weight:700}
+.profile-pop>p{color:var(--muted);margin:0 0 6px}
+.profile-pop>label{color:var(--ink);font-weight:500;margin:2px 0 0}
+.profile-pop>select{width:100%;max-width:100%;height:34px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--ink);padding:0 8px;font-family:inherit}
+.profile-pop>button{border:0;background:transparent;color:var(--ink);text-align:left;padding:8px 7px;border-radius:5px}
 .profile-pop>button:hover{background:var(--bg)}
 .admin-tabs{display:flex;gap:5px;border-bottom:1px solid var(--border);margin:0 0 16px;padding-bottom:8px;overflow:auto}
 .admin-tabs button{flex:0 0 auto;border:0;background:transparent;color:var(--muted);padding:9px 12px;border-radius:6px;font-size:11px;font-weight:600}
