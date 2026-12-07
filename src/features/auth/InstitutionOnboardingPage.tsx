@@ -1,0 +1,333 @@
+import { useState, type FormEvent } from 'react'
+import { ArrowLeft, ArrowRight, Building2, GraduationCap, MailCheck } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { saveApiAuth, type AuthResponse } from './api-auth'
+import './institution-onboarding.css'
+import '../admissions/applicant-access.css'
+
+const apiUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:3000/api/v1'
+
+type Fields = {
+  institutionName: string
+  slug: string
+  institutionType: string
+  legalName: string
+  registrationNumber: string
+  contactEmail: string
+  phone: string
+  website: string
+  addressLine1: string
+  addressLine2: string
+  city: string
+  state: string
+  postalCode: string
+  country: string
+  countryCode: string
+  timezone: string
+  currency: string
+  academicYearStartMonth: number
+  ownerName: string
+  ownerEmail: string
+  ownerPassword: string
+}
+
+type ApiError = { message?: string | string[] }
+
+const initial: Fields = {
+  institutionName: '',
+  slug: '',
+  institutionType: 'UNIVERSITY',
+  legalName: '',
+  registrationNumber: '',
+  contactEmail: '',
+  phone: '',
+  website: '',
+  addressLine1: '',
+  addressLine2: '',
+  city: '',
+  state: '',
+  postalCode: '',
+  country: 'Nigeria',
+  countryCode: 'NG',
+  timezone: 'Africa/Lagos',
+  currency: 'NGN',
+  academicYearStartMonth: 9,
+  ownerName: '',
+  ownerEmail: '',
+  ownerPassword: '',
+}
+
+const nigerianStates = [
+  'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno',
+  'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'FCT', 'Gombe', 'Imo',
+  'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa',
+  'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto', 'Taraba',
+  'Yobe', 'Zamfara',
+]
+
+function responseMessage(result: ApiError): string {
+  return Array.isArray(result.message) ? result.message.join(', ') : result.message ?? 'The request could not be completed.'
+}
+
+export function InstitutionOnboardingPage() {
+  const [form, setForm] = useState(initial)
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [otherState, setOtherState] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [verificationRequired, setVerificationRequired] = useState(false)
+  const [ownerCode, setOwnerCode] = useState('')
+  const navigate = useNavigate()
+
+  const update = (key: keyof Fields, value: string | number) => {
+    setForm((current) => ({
+      ...current,
+      [key]: value,
+      ...(key === 'institutionName' && !current.slug
+        ? { slug: String(value).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
+        : {}),
+    }))
+  }
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    if (form.ownerPassword !== confirmPassword) {
+      setError('The administrator passwords do not match.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      const payload = { ...form, state: form.state === 'OTHER' ? otherState.trim() : form.state }
+      const response = await fetch(`${apiUrl}/auth/institutions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json() as ApiError & { verificationRequired?: boolean }
+      if (!response.ok) throw new Error(responseMessage(result))
+      if (!result.verificationRequired) throw new Error('The server did not start email verification. Please try again.')
+      setVerificationRequired(true)
+      setNotice('A verification code has been sent to the first administrator email.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not start institution verification.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const verifyEmail = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    if (!/^\d{6}$/.test(ownerCode)) {
+      setError('Enter the six-digit code sent to the administrator email.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      const response = await fetch(`${apiUrl}/auth/institutions/verify-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contactEmail: form.contactEmail,
+          ownerEmail: form.ownerEmail,
+          ownerCode,
+        }),
+      })
+      const result = await response.json() as ApiError & Partial<AuthResponse>
+      if (!response.ok) throw new Error(responseMessage(result))
+      if (!result.accessToken || !result.refreshToken || !result.user) {
+        throw new Error('Email verification succeeded but the server did not return an administrator session.')
+      }
+      saveApiAuth({ accessToken: result.accessToken, refreshToken: result.refreshToken, user: result.user })
+      navigate('/', { replace: true })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not verify the administrator email.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const resendCode = async () => {
+    setError('')
+    setNotice('')
+    setBusy(true)
+    try {
+      const response = await fetch(`${apiUrl}/auth/institutions/resend-verification`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contactEmail: form.contactEmail, ownerEmail: form.ownerEmail }),
+      })
+      const result = await response.json() as ApiError & { sent?: boolean }
+      if (!response.ok) throw new Error(responseMessage(result))
+      if (!result.sent) throw new Error('The server did not resend a verification code. Please try again.')
+      setOwnerCode('')
+      setNotice('A new code has been sent. The previous code is no longer valid.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not resend the verification code.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const field = (key: keyof Fields, label: string, type = 'text', required = true, minLength?: number) => (
+    <label className="form-label onboarding-field">
+      <span>{label}{required && <span className="required-mark" aria-hidden="true"> *</span>}</span>
+      <input
+        required={required}
+        minLength={minLength}
+        type={type}
+        value={form[key]}
+        onChange={(event) => update(key, event.target.value)}
+      />
+    </label>
+  )
+
+  return (
+    <main className="public-access institution-onboarding">
+      <header className="public-access-header">
+        <Link className="public-access-brand" to="/">
+          <span><GraduationCap size={19} /></span>
+          <b>cephas <small>HIGHERED</small></b>
+        </Link>
+        <span>INSTITUTION ONBOARDING</span>
+      </header>
+      <div className="public-access-content onboarding-content">
+        <section className="institution-onboarding-card">
+          <div className="onboarding-heading">
+            <span className="onboarding-icon">{verificationRequired ? <MailCheck size={20} /> : <Building2 size={20} />}</span>
+            <span className="public-eyebrow">{verificationRequired ? 'EMAIL VERIFICATION' : 'CREATE YOUR WORKSPACE'}</span>
+            <h1>{verificationRequired ? 'Verify administrator email' : 'Register your institution'}</h1>
+            <p>{verificationRequired
+              ? <>Enter the six-digit code sent to <strong>{form.ownerEmail}</strong>.</>
+              : 'Set up your institution and create the first administrator account.'}</p>
+          </div>
+
+          <div className="onboarding-steps" aria-label="Onboarding progress">
+            <div className={verificationRequired ? 'onboarding-step complete' : 'onboarding-step active'}>
+              <span>{verificationRequired ? '✓' : '1'}</span><b>Institution details</b>
+            </div>
+            <i />
+            <div className={`onboarding-step ${verificationRequired ? 'active' : ''}`}>
+              <span>2</span><b>Verify administrator</b>
+            </div>
+          </div>
+
+          <p className="onboarding-required-note"><span className="required-mark">*</span> Required fields</p>
+
+          {verificationRequired ? (
+            <form className="onboarding-form" onSubmit={verifyEmail}>
+              {notice && <div className="public-success-message" role="status">{notice}</div>}
+              <label className="form-label onboarding-field">
+                <span>Verification code<span className="required-mark" aria-hidden="true"> *</span></span>
+                <input
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  required
+                  value={ownerCode}
+                  onChange={(event) => setOwnerCode(event.target.value.replace(/\D/g, ''))}
+                  placeholder="Enter 6-digit code"
+                />
+              </label>
+              {error && <p className="public-form-error" role="alert">{error}</p>}
+              <div className="onboarding-actions">
+                <button className="button secondary" type="button" onClick={resendCode} disabled={busy}>Resend code</button>
+                <button className="button primary" disabled={busy}>
+                  {busy ? 'Verifying…' : 'Verify and create workspace'} <ArrowRight size={15} />
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form className="onboarding-form" onSubmit={submit}>
+              <section className="onboarding-section">
+                <div className="onboarding-section-heading"><span>01</span><div><h2>Institution details</h2><p>Workspace and official contact information</p></div></div>
+                <div className="onboarding-fields">
+                  {field('institutionName', 'Institution name')}
+                  {field('slug', 'Workspace URL slug')}
+                  <label className="form-label onboarding-field">
+                    <span>Institution type<span className="required-mark" aria-hidden="true"> *</span></span>
+                    <select required value={form.institutionType} onChange={(event) => update('institutionType', event.target.value)}>
+                      {['UNIVERSITY', 'COLLEGE', 'POLYTECHNIC', 'INSTITUTE', 'OTHER'].map((type) => <option key={type}>{type}</option>)}
+                    </select>
+                  </label>
+                  {field('legalName', 'Legal name', 'text', false)}
+                  {field('registrationNumber', 'Registration number', 'text', false)}
+                  {field('contactEmail', 'Institution contact email', 'email')}
+                  {field('phone', 'Institution phone', 'tel')}
+                  {field('website', 'Website', 'url', false)}
+                  {field('addressLine1', 'Address line 1')}
+                  {field('addressLine2', 'Address line 2', 'text', false)}
+                  {field('country', 'Country')}
+                  {field('countryCode', 'Country code (ISO 2)')}
+                  <label className="form-label onboarding-field">
+                    <span>State / Province<span className="required-mark" aria-hidden="true"> *</span></span>
+                    <select required value={form.state} onChange={(event) => update('state', event.target.value)}>
+                      <option value="">Choose a state or province</option>
+                      {nigerianStates.map((state) => <option key={state} value={state}>{state}</option>)}
+                      <option value="OTHER">Other / not listed</option>
+                    </select>
+                  </label>
+                  {form.state === 'OTHER' && (
+                    <label className="form-label onboarding-field">
+                      <span>Enter state / province<span className="required-mark" aria-hidden="true"> *</span></span>
+                      <input required value={otherState} onChange={(event) => setOtherState(event.target.value)} />
+                    </label>
+                  )}
+                  {field('city', 'City')}
+                  {field('postalCode', 'Postal code', 'text', false)}
+                  {field('timezone', 'Timezone (IANA)')}
+                  {field('currency', 'Currency (ISO 4217)')}
+                  <label className="form-label onboarding-field">
+                    <span>Academic year starts in<span className="required-mark" aria-hidden="true"> *</span></span>
+                    <select required value={form.academicYearStartMonth} onChange={(event) => update('academicYearStartMonth', Number(event.target.value))}>
+                      {Array.from({ length: 12 }, (_, index) => (
+                        <option key={index + 1} value={index + 1}>{new Date(2026, index, 1).toLocaleString('en', { month: 'long' })}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </section>
+
+              <section className="onboarding-section">
+                <div className="onboarding-section-heading"><span>02</span><div><h2>First administrator</h2><p>This email will be verified before the workspace is activated</p></div></div>
+                <div className="onboarding-fields">
+                  {field('ownerName', 'Administrator full name')}
+                  {field('ownerEmail', 'Administrator email', 'email')}
+                  {field('ownerPassword', 'Password (at least 12 characters)', 'password', true, 12)}
+                  <label className="form-label onboarding-field">
+                    <span>Confirm password<span className="required-mark" aria-hidden="true"> *</span></span>
+                    <input
+                      autoComplete="new-password"
+                      type="password"
+                      minLength={12}
+                      required
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                    />
+                  </label>
+                </div>
+              </section>
+
+              {notice && <div className="public-success-message" role="status">{notice}</div>}
+              {error && <p className="public-form-error" role="alert">{error}</p>}
+              <div className="onboarding-actions">
+                <Link className="public-back-link" to="/applicant/login"><ArrowLeft size={14} /> Back to sign in</Link>
+                <button className="button primary" disabled={busy}>
+                  {busy ? 'Sending code…' : 'Continue to verification'} <ArrowRight size={15} />
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      </div>
+      <footer className="public-access-footer">Institution setup · CESMAS</footer>
+    </main>
+  )
+}
