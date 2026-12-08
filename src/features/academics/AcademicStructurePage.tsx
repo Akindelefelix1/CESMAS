@@ -1,100 +1,298 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Building2, Plus, Layers3, GraduationCap, BookOpen, X, UserRound, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { BookOpen, Building2, GraduationCap, Layers3, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeading } from '@/shared/PageHeading'
 import { useDialogAccessibility } from '@/lib/useDialogAccessibility'
-import { academicStructureStorageKey, getAcademicStructure, loadAcademicStructure, persistAcademicStructure, type AcademicStructureData } from './academic-structure'
-import './academic-structure.css'
-import { tutorAssignmentsStorageKey, type TutorAssignment } from './tutor-assignments'
 import type { Role } from '@/types'
+import { academicStructureStorageKey, getAcademicStructure, loadAcademicStructure, persistAcademicStructure, type AcademicDepartment, type AcademicProgramme, type AcademicStructureData, type AcademicUnit } from './academic-structure'
+import { tutorAssignmentsStorageKey, type TutorAssignment } from './tutor-assignments'
+import { getSignedInMemberId, inviteInstitutionMember, loadInstitutionDirectory, type InstitutionMember } from '@/features/auth/institution-members'
+import './academic-structure.css'
 
 type RecordKind = 'unit' | 'department' | 'programme'
+type AcademicRecord = AcademicUnit | AcademicDepartment | AcademicProgramme
 
-export default function AcademicStructurePage({ canManage = true, role, actorName = '' }: { canManage?: boolean; role?: Role; actorName?: string }) {
-  const [structure, setStructure] = useState<AcademicStructureData>(() => ({ ...getAcademicStructure(), tutorAssignments: [] }))
+export default function AcademicStructurePage({ canManage = true, role }: { canManage?: boolean; role?: Role; actorName?: string }) {
+  const [structure, setStructure] = useState<AcademicStructureData>(getAcademicStructure)
+  const [assignments, setAssignments] = useState<TutorAssignment[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(false)
   const [kind, setKind] = useState<RecordKind | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [unitType, setUnitType] = useState('Faculty')
   const [unitId, setUnitId] = useState('')
   const [parentUnitId, setParentUnitId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
-  const [assignments, setAssignments] = useState<TutorAssignment[]>([])
-  const [tutorName, setTutorName] = useState('')
+  const [tutorUserId, setTutorUserId] = useState('')
+  const [tutorMembers, setTutorMembers] = useState<InstitutionMember[]>([])
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [invitingTutor, setInvitingTutor] = useState(false)
   const [assignedProgrammes, setAssignedProgrammes] = useState<string[]>([])
-  const dialogRef = useDialogAccessibility(kind !== null, () => setKind(null))
-  const selectedUnit = structure.units.find((unit) => unit.id === unitId)
-  const departments = useMemo(() => structure.departments, [structure.departments])
-  const visibleProgrammes = role === 'Class Tutor' ? structure.programmes.filter((programme) => structure.tutorAssignments.find((item) => item.tutorName.trim().toLowerCase() === actorName.trim().toLowerCase())?.programmes.includes(programme.name)) : structure.programmes
+  const dialogRef = useDialogAccessibility(kind !== null, () => closeDialog())
+
+  const ownAssignment = structure.tutorAssignments.find((item) => item.tutorUserId === getSignedInMemberId())
+  const visibleProgrammes = role === 'Class Tutor'
+    ? structure.programmes.filter((programme) => ownAssignment?.programmes.includes(programme.name))
+    : structure.programmes
   const visibleDepartmentIds = new Set(visibleProgrammes.map((programme) => programme.departmentId).filter((id): id is string => Boolean(id)))
-  const visibleDepartments = role === 'Class Tutor' ? structure.departments.filter((department) => visibleDepartmentIds.has(department.id)) : structure.departments
-  const visibleUnitIds = new Set([...visibleProgrammes.map((programme) => programme.unitId), ...visibleDepartments.map((department) => department.unitId)].filter((id): id is string => Boolean(id)))
-  const visibleUnits = role === 'Class Tutor' ? structure.units.filter((unit) => visibleUnitIds.has(unit.id)) : structure.units
+  const visibleDepartments = role === 'Class Tutor'
+    ? structure.departments.filter((department) => visibleDepartmentIds.has(department.id))
+    : structure.departments
+  const visibleUnitIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (role !== 'Class Tutor') return new Set(structure.units.map((unit) => unit.id))
+    for (const id of [...visibleProgrammes.map((programme) => programme.unitId), ...visibleDepartments.map((department) => department.unitId)]) {
+      let unit = structure.units.find((item) => item.id === id)
+      while (unit && !ids.has(unit.id)) {
+        ids.add(unit.id)
+        unit = structure.units.find((item) => item.id === unit?.parentUnitId)
+      }
+    }
+    return ids
+  }, [role, structure.units, visibleProgrammes, visibleDepartments])
+  const visibleUnits = structure.units.filter((unit) => visibleUnitIds.has(unit.id))
+  const departments = useMemo(() => structure.departments, [structure.departments])
+  const unitOptions = useMemo(() => {
+    if (kind !== 'unit' || !editingId) return structure.units
+    const excluded = new Set([editingId])
+    let changed = true
+    while (changed) {
+      changed = false
+      for (const unit of structure.units) if (unit.parentUnitId && excluded.has(unit.parentUnitId) && !excluded.has(unit.id)) { excluded.add(unit.id); changed = true }
+    }
+    return structure.units.filter((unit) => !excluded.has(unit.id))
+  }, [editingId, kind, structure.units])
+  const selectedUnit = structure.units.find((unit) => unit.id === unitId)
 
   useEffect(() => {
     let active = true
-    loadAcademicStructure().then((data) => { if (active) { setStructure(data); setAssignments(data.tutorAssignments) } }).catch((error: unknown) => { if (active) setLoadError(error instanceof Error ? error.message : 'Could not load academic structure.') }).finally(() => { if (active) setLoading(false) })
-    const refresh = (event: StorageEvent) => { if (event.key === academicStructureStorageKey || event.key === tutorAssignmentsStorageKey) loadAcademicStructure().then((data) => { setStructure(data); setAssignments(data.tutorAssignments) }).catch(() => undefined) }
+    const apply = (data: AcademicStructureData) => { setStructure(data); setAssignments(data.tutorAssignments) }
+    loadAcademicStructure().then((data) => { if (active) { apply(data); setLoadError('') } })
+      .catch((error: unknown) => { if (active) setLoadError(error instanceof Error ? error.message : 'Could not load academic structure.') })
+      .finally(() => { if (active) setLoading(false) })
+    if (canManage) loadInstitutionDirectory().then((directory) => { if (active) setTutorMembers(directory.members.filter((member) => member.active && member.role === 'Class Tutor')) }).catch((error: unknown) => { if (active) toast.error(error instanceof Error ? error.message : 'Could not load institution staff.') })
+    const refresh = (event: StorageEvent) => {
+      if (event.key !== academicStructureStorageKey && event.key !== tutorAssignmentsStorageKey && event.key !== null) return
+      const data = getAcademicStructure()
+      apply(data)
+    }
     window.addEventListener('storage', refresh)
     return () => { active = false; window.removeEventListener('storage', refresh) }
   }, [])
 
-  const closeDialog = () => { setKind(null); setName(''); setUnitType('Faculty'); setUnitId(''); setParentUnitId(''); setDepartmentId('') }
-  const createRecord = async () => {
-    if (!canManage) return
-    if (loading || loadError || saving) { toast.error(loadError || 'Wait for the academic structure to finish loading before saving.'); return }
-    if (name.trim().length < 2) { toast.error('Enter a name with at least 2 characters'); return }
-    const existingNames = kind === 'unit' ? structure.units : kind === 'department' ? structure.departments : structure.programmes
-    if (existingNames.some((record) => record.name.trim().toLowerCase() === name.trim().toLowerCase())) { toast.error(`A ${kind} with this name already exists`); return }
-    const id = `${kind}-${Date.now()}`
-    const next: AcademicStructureData = kind === 'unit'
-      ? { ...structure, units: [{ id, name: name.trim(), type: unitType.trim() || 'Academic unit', ...(parentUnitId ? { parentUnitId } : {}) }, ...structure.units] }
-      : kind === 'department'
-        ? { ...structure, departments: [{ id, name: name.trim(), ...(unitId ? { unitId } : {}) }, ...structure.departments] }
-        : { ...structure, programmes: [{ id, name: name.trim(), ...(departmentId ? { departmentId } : {}), ...(!departmentId && unitId ? { unitId } : {}) }, ...structure.programmes] }
-    setSaving(true)
-    try { const saved = await persistAcademicStructure(next); setStructure(saved); setAssignments(saved.tutorAssignments); closeDialog(); toast.success(`${kind === 'unit' ? 'Organizational unit' : kind === 'department' ? 'Department' : 'Programme'} created`) } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not save this record.') } finally { setSaving(false) }
+  function closeDialog() {
+    setKind(null)
+    setEditingId(null)
+    setName('')
+    setUnitType('Faculty')
+    setUnitId('')
+    setParentUnitId('')
+    setDepartmentId('')
   }
 
-  const openDialog = (recordKind: RecordKind) => { if (loading || loadError || saving) { toast.error(loadError || 'Wait for the academic structure to finish loading first.'); return } setName(''); setUnitId(''); setParentUnitId(''); setDepartmentId(''); setKind(recordKind) }
-  const unitName = (id?: string) => structure.units.find((unit) => unit.id === id)?.name ?? 'Institution-wide'
-  const parentUnitName = (id?: string) => structure.units.find((unit) => unit.id === id)?.name ?? 'Top-level unit'
-  const departmentName = (id?: string) => structure.departments.find((department) => department.id === id)?.name
-  const saveAssignment = async () => {
+  function openDialog(recordKind: RecordKind, record?: AcademicRecord) {
     if (!canManage) return
-    if (loading || loadError || saving) { toast.error(loadError || 'Wait for the academic structure to finish loading before saving.'); return }
-    const cleanName = tutorName.trim()
-    if (cleanName.length < 2 || assignedProgrammes.length === 0) { toast.error('Enter the tutor name and select at least one programme'); return }
-    const existing = assignments.find((item) => item.tutorName.trim().toLowerCase() === cleanName.toLowerCase())
-    const next = [...assignments.filter((item) => item.tutorName.trim().toLowerCase() !== cleanName.toLowerCase()), { ...existing, tutorName: cleanName, programmes: assignedProgrammes }]
-    setSaving(true)
-    try { const saved = await persistAcademicStructure({ ...structure, tutorAssignments: next }); setStructure(saved); setAssignments(saved.tutorAssignments); setTutorName(''); setAssignedProgrammes([]); toast.success('Tutor programme assignment saved') } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not save assignment.') } finally { setSaving(false) }
+    if (loading || loadError || saving) { toast.error(loadError || 'Wait for academic structure to finish loading first.'); return }
+    setKind(recordKind)
+    setEditingId(record?.id ?? null)
+    setName(record?.name ?? '')
+    setUnitType(recordKind === 'unit' && record && 'type' in record ? record.type : 'Faculty')
+    setParentUnitId(recordKind === 'unit' && record && 'parentUnitId' in record ? record.parentUnitId ?? '' : '')
+    setUnitId(recordKind !== 'unit' && record && 'unitId' in record ? record.unitId ?? '' : '')
+    setDepartmentId(recordKind === 'programme' && record && 'departmentId' in record ? record.departmentId ?? '' : '')
   }
-  const removeAssignment = async (name: string) => { if (loading || loadError || saving) { toast.error(loadError || 'Wait for the academic structure to finish loading before saving.'); return } const next = assignments.filter((item) => item.tutorName !== name); setSaving(true); try { const saved = await persistAcademicStructure({ ...structure, tutorAssignments: next }); setStructure(saved); setAssignments(saved.tutorAssignments); toast.success('Tutor assignment removed') } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not remove assignment.') } finally { setSaving(false) } }
+
+  async function saveRecord() {
+    if (!kind || !canManage || loading || loadError || saving) return
+    const cleanName = name.trim()
+    if (cleanName.length < 2) { toast.error('Enter a name with at least 2 characters.'); return }
+    const records = kind === 'unit' ? structure.units : kind === 'department' ? structure.departments : structure.programmes
+    if (records.some((record) => record.id !== editingId && record.name.trim().toLowerCase() === cleanName.toLowerCase())) {
+      toast.error(`A ${kind} with this name already exists.`)
+      return
+    }
+    const id = editingId ?? `${kind}-${crypto.randomUUID()}`
+    const updateUnit = (unit: AcademicUnit): AcademicUnit => {
+      const updated = { ...unit, name: cleanName, type: unitType.trim() || 'Academic unit' }
+      if (parentUnitId) updated.parentUnitId = parentUnitId
+      else delete updated.parentUnitId
+      return updated
+    }
+    const updateDepartment = (department: AcademicDepartment): AcademicDepartment => {
+      const updated = { ...department, name: cleanName }
+      if (unitId) updated.unitId = unitId
+      else delete updated.unitId
+      return updated
+    }
+    const updateProgramme = (programme: AcademicProgramme): AcademicProgramme => {
+      const updated = { ...programme, name: cleanName }
+      if (departmentId) updated.departmentId = departmentId
+      else delete updated.departmentId
+      if (!departmentId && unitId) updated.unitId = unitId
+      else delete updated.unitId
+      return updated
+    }
+    const next: AcademicStructureData = kind === 'unit'
+      ? { ...structure, units: editingId
+          ? structure.units.map((unit) => unit.id === id ? updateUnit(unit) : unit)
+          : [{ id, name: cleanName, type: unitType.trim() || 'Academic unit', ...(parentUnitId ? { parentUnitId } : {}) }, ...structure.units] }
+      : kind === 'department'
+        ? { ...structure, departments: editingId
+            ? structure.departments.map((department) => department.id === id ? updateDepartment(department) : department)
+            : [{ id, name: cleanName, ...(unitId ? { unitId } : {}) }, ...structure.departments] }
+        : { ...structure, programmes: editingId
+            ? structure.programmes.map((programme) => programme.id === id ? updateProgramme(programme) : programme)
+            : [{ id, name: cleanName, ...(departmentId ? { departmentId } : {}), ...(!departmentId && unitId ? { unitId } : {}) }, ...structure.programmes] }
+    if (kind === 'programme' && editingId) {
+      const previousName = structure.programmes.find((programme) => programme.id === editingId)?.name
+      if (previousName && previousName !== cleanName) {
+        next.tutorAssignments = next.tutorAssignments.map((assignment) => ({
+          ...assignment,
+          programmes: assignment.programmes.map((programme) => programme === previousName ? cleanName : programme),
+          ...(assignment.fixedLectureTimes ? { fixedLectureTimes: assignment.fixedLectureTimes.map((slot) => slot.programme === previousName ? { ...slot, programme: cleanName } : slot) } : {}),
+        }))
+      }
+    }
+    setSaving(true)
+    try {
+      const saved = await persistAcademicStructure(next)
+      setStructure(saved)
+      setAssignments(saved.tutorAssignments)
+      closeDialog()
+      toast.success(`${recordKindLabel(kind)} ${editingId ? 'updated' : 'created'}.`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : `Could not save ${recordKindLabel(kind).toLowerCase()}.`)
+    } finally { setSaving(false) }
+  }
+
+  function recordActions(recordKind: RecordKind, record: AcademicRecord) {
+    if (!canManage) return null
+    return <button className="academic-edit-button" type="button" aria-label={`Edit ${recordKindLabel(recordKind).toLowerCase()} ${record.name}`} disabled={saving || loading || Boolean(loadError)} onClick={() => openDialog(recordKind, record)}><Pencil size={13}/> Edit</button>
+  }
+
+  function renderProgramme(programme: AcademicProgramme): ReactNode {
+    return <div className="academic-tree-row programme" key={programme.id}>
+      <span className="academic-record-icon green"><BookOpen size={15}/></span>
+      <span className="academic-tree-copy"><b>{programme.name}</b><small>Programme</small></span>
+      {recordActions('programme', programme)}
+    </div>
+  }
+
+  function renderDepartment(department: AcademicDepartment): ReactNode {
+    const children = visibleProgrammes.filter((programme) => programme.departmentId === department.id)
+    return <section className="academic-tree-branch department" key={department.id}>
+      <div className="academic-tree-row">
+        <span className="academic-record-icon purple"><Layers3 size={15}/></span>
+        <span className="academic-tree-copy"><b>{department.name}</b><small>Department</small></span>
+        <span className="academic-tree-count">{children.length} programmes</span>
+        {recordActions('department', department)}
+      </div>
+      {children.length > 0 ? <div className="academic-tree-children">{children.map(renderProgramme)}</div> : <div className="academic-tree-empty">No programmes linked to this department yet.</div>}
+    </section>
+  }
+
+  function renderUnit(unit: AcademicUnit, ancestors = new Set<string>()): ReactNode {
+    if (ancestors.has(unit.id)) return null
+    const nextAncestors = new Set(ancestors).add(unit.id)
+    const children = visibleUnits.filter((child) => child.parentUnitId === unit.id)
+    const childDepartments = visibleDepartments.filter((department) => department.unitId === unit.id)
+    const childProgrammes = visibleProgrammes.filter((programme) => !programme.departmentId && programme.unitId === unit.id)
+    const count = children.length + childDepartments.length + childProgrammes.length
+    return <section className="academic-tree-branch unit" key={unit.id}>
+      <div className="academic-tree-row">
+        <span className="academic-record-icon"><Building2 size={15}/></span>
+        <span className="academic-tree-copy"><b>{unit.name}</b><small>{unit.type}{unit.parentUnitId ? ` · within ${unitName(unit.parentUnitId)}` : ' · Top-level unit'}</small></span>
+        <span className="academic-tree-count">{children.length} subunits · {childDepartments.length} departments · {childProgrammes.length} programmes</span>
+        {recordActions('unit', unit)}
+      </div>
+      <div className="academic-tree-children">
+        {children.map((child) => renderUnit(child, nextAncestors))}
+        {childDepartments.map(renderDepartment)}
+        {childProgrammes.map(renderProgramme)}
+        {count === 0 && <div className="academic-tree-empty">No departments or programmes yet.</div>}
+      </div>
+    </section>
+  }
+
+  const visibleUnitSet = new Set(visibleUnits.map((unit) => unit.id))
+  const rootUnits = visibleUnits.filter((unit) => !unit.parentUnitId || !visibleUnitSet.has(unit.parentUnitId))
+  const standaloneDepartments = visibleDepartments.filter((department) => !department.unitId || !visibleUnitSet.has(department.unitId))
+  const standaloneProgrammes = visibleProgrammes.filter((programme) => !programme.departmentId && (!programme.unitId || !visibleUnitSet.has(programme.unitId)))
+  const totalVisible = visibleUnits.length + visibleDepartments.length + visibleProgrammes.length
+  const unitName = (id?: string) => structure.units.find((unit) => unit.id === id)?.name ?? 'Top-level unit'
+
+  async function saveAssignment() {
+    if (!canManage || loading || loadError || saving) return
+    const tutor = tutorMembers.find((member) => member.id === tutorUserId)
+    if (!tutor || assignedProgrammes.length === 0) { toast.error('Select an active Class Tutor and at least one programme.'); return }
+    const existing = assignments.find((item) => item.tutorUserId === tutor.id)
+    const nextAssignments = [...assignments.filter((item) => item.tutorUserId !== tutor.id), { ...existing, tutorUserId: tutor.id, tutorName: tutor.name, programmes: assignedProgrammes }]
+    setSaving(true)
+    try {
+      const saved = await persistAcademicStructure({ ...structure, tutorAssignments: nextAssignments })
+      setStructure(saved); setAssignments(saved.tutorAssignments); setTutorUserId(''); setAssignedProgrammes([])
+      toast.success('Tutor programme assignment saved.')
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not save assignment.') }
+    finally { setSaving(false) }
+  }
+
+  async function removeAssignment(userIdToRemove?: string) {
+    if (loading || loadError || saving) return
+    setSaving(true)
+    try {
+      const next = assignments.filter((item) => item.tutorUserId !== userIdToRemove)
+      const saved = await persistAcademicStructure({ ...structure, tutorAssignments: next })
+      setStructure(saved); setAssignments(saved.tutorAssignments); toast.success('Tutor assignment removed.')
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not remove assignment.') }
+    finally { setSaving(false) }
+  }
+
+  async function inviteTutor() {
+    if (!inviteEmail.trim()) { toast.error('Enter the tutor’s institution email address.'); return }
+    setInvitingTutor(true)
+    try { const invitation = await inviteInstitutionMember(inviteEmail, 'Class Tutor'); setInviteEmail(''); toast.success(`Invitation sent to ${invitation.email}. They can be assigned after accepting it.`) }
+    catch (error) { toast.error(error instanceof Error ? error.message : 'Could not send tutor invitation.') }
+    finally { setInvitingTutor(false) }
+  }
 
   return <div className="page academic-structure-page">
-    <PageHeading eyebrow="ACADEMIC SERVICES" title="Academic structure" description={canManage ? 'Set up the organization and programmes used across admissions, student records and academic services.' : 'View the institution’s organizational units, departments and programmes.'} actions={canManage ? <button className="button primary" onClick={() => openDialog('unit')}><Plus size={15}/> Add organizational unit</button> : undefined} />
-    {loading && <div className="academic-empty" role="status">Loading academic structure from the institution workspace…</div>}
-    {loadError && <div className="academic-empty" role="alert">{loadError} <button className="button secondary small" onClick={() => { setLoading(true); setLoadError(''); loadAcademicStructure().then((data) => { setStructure(data); setAssignments(data.tutorAssignments) }).catch((error: unknown) => setLoadError(error instanceof Error ? error.message : 'Could not load academic structure.')).finally(() => setLoading(false)) }}>Retry</button></div>}
+    <PageHeading eyebrow="ACADEMIC SERVICES" title="Academic structure" description={canManage ? 'Organize your faculties, departments and programmes in one clear hierarchy.' : 'View the institution’s organizational units, departments and programmes.'} actions={canManage ? <button className="button primary" onClick={() => openDialog('unit')} disabled={loading || Boolean(loadError)}><Plus size={15}/> Add organizational unit</button> : undefined}/>
+    {loading && <div className="academic-page-state" role="status">Loading academic structure…</div>}
+    {loadError && <div className="academic-page-state error" role="alert"><span>{loadError}</span><button className="button secondary small" onClick={() => { setLoading(true); setLoadError(''); loadAcademicStructure().then((data) => { setStructure(data); setAssignments(data.tutorAssignments) }).catch((error: unknown) => setLoadError(error instanceof Error ? error.message : 'Could not load academic structure.')).finally(() => setLoading(false)) }}>Retry</button></div>}
+
     <section className="metric-grid academic-structure-metrics">
-      <div className="metric-card"><div className="metric-top"><span>Organizational units</span><i className="metric-icon blue"><Building2 size={16}/></i></div><div className="metric-value">{visibleUnits.length}</div><div className="metric-foot"><span>Faculties, colleges, schools or custom units</span></div></div>
-      <div className="metric-card"><div className="metric-top"><span>Departments</span><i className="metric-icon purple"><Layers3 size={16}/></i></div><div className="metric-value">{visibleDepartments.length}</div><div className="metric-foot"><span>May belong to an organizational unit</span></div></div>
-      <div className="metric-card"><div className="metric-top"><span>Programmes</span><i className="metric-icon green"><GraduationCap size={16}/></i></div><div className="metric-value">{visibleProgrammes.length}</div><div className="metric-foot"><span>{role === 'Class Tutor' ? 'Assigned to your teaching profile' : 'May be attached to a department or unit'}</span></div></div>
+      <div className="metric-card"><div className="metric-top"><span>Organizational units</span><i className="metric-icon blue"><Building2 size={16}/></i></div><div className="metric-value">{visibleUnits.length}</div><div className="metric-foot"><span>Faculties, schools and other units</span></div></div>
+      <div className="metric-card"><div className="metric-top"><span>Departments</span><i className="metric-icon purple"><Layers3 size={16}/></i></div><div className="metric-value">{visibleDepartments.length}</div><div className="metric-foot"><span>Grouped under their organizational unit</span></div></div>
+      <div className="metric-card"><div className="metric-top"><span>Programmes</span><i className="metric-icon green"><GraduationCap size={16}/></i></div><div className="metric-value">{visibleProgrammes.length}</div><div className="metric-foot"><span>Linked to a department, unit or institution</span></div></div>
     </section>
-    <div className="academic-structure-grid">
-      <section className="card academic-structure-card"><div className="card-head"><div><h2>Organizational units</h2><p>{role === 'Class Tutor' ? 'Units connected to your assigned programmes.' : 'Create faculties, colleges, schools, institutes or your own unit type.'}</p></div>{canManage && <button className="button secondary small" onClick={() => openDialog('unit')}><Plus size={14}/> Add unit</button>}</div>{visibleUnits.length ? <div className="academic-record-list">{visibleUnits.map((unit) => <div className="academic-record" key={unit.id}><span className="academic-record-icon"><Building2 size={16}/></span><span><b>{unit.name}</b><small>{unit.type} · {parentUnitName(unit.parentUnitId)}</small></span><span className="academic-record-count">{visibleDepartments.filter((department) => department.unitId === unit.id).length} departments · {visibleProgrammes.filter((programme) => programme.unitId === unit.id || (programme.departmentId && visibleDepartments.find((department) => department.id === programme.departmentId)?.unitId === unit.id)).length} programmes</span></div>)}</div> : <div className="academic-empty">{role === 'Class Tutor' ? 'No organizational units are connected to your assigned programmes.' : 'No organizational units yet. Add a faculty, college, school or another unit type. Units are optional.'}</div>}</section>
-      <section className="card academic-structure-card"><div className="card-head"><div><h2>Departments</h2><p>{role === 'Class Tutor' ? 'Departments connected to your assigned programmes.' : 'Departments may belong to any organizational unit, or stand alone.'}</p></div>{canManage && <button className="button secondary small" onClick={() => openDialog('department')}><Plus size={14}/> Add department</button>}</div>{visibleDepartments.length ? <div className="academic-record-list">{visibleDepartments.map((department) => <div className="academic-record" key={department.id}><span className="academic-record-icon purple"><Layers3 size={16}/></span><span><b>{department.name}</b><small>{unitName(department.unitId)}</small></span><span className="academic-record-count">{visibleProgrammes.filter((programme) => programme.departmentId === department.id).length} programmes</span></div>)}</div> : <div className="academic-empty">{role === 'Class Tutor' ? 'No departments are connected to your assigned programmes.' : 'No departments yet. You can create one with or without a parent unit.'}</div>}</section>
-      <section className="card academic-structure-card academic-programmes-card"><div className="card-head"><div><h2>Programmes</h2><p>{role === 'Class Tutor' ? 'Programmes assigned to your teaching profile.' : 'Programmes can be linked to a department, a unit, or neither.'}</p></div>{canManage && <button className="button secondary small" onClick={() => openDialog('programme')}><Plus size={14}/> Add programme</button>}</div>{visibleProgrammes.length ? <div className="academic-record-list">{visibleProgrammes.map((programme) => <div className="academic-record" key={programme.id}><span className="academic-record-icon green"><BookOpen size={16}/></span><span><b>{programme.name}</b><small>{departmentName(programme.departmentId) ?? unitName(programme.unitId)}</small></span><span className="academic-record-count">Programme</span></div>)}</div> : <div className="academic-empty">{role === 'Class Tutor' ? 'No programmes are assigned to your profile yet. Ask an administrator to configure your teaching assignment.' : 'No programmes yet. Add the programmes applicants can select during admission.'}</div>}</section>
-    </div>
-    {canManage && <section className="card academic-structure-card tutor-assignments-card"><div className="card-head"><div><h2>Tutor programme assignments</h2><p>Class tutors can access courses, registrations, students and attendance only within these programmes.</p></div><span className="academic-record-icon purple"><UserRound size={16}/></span></div><div className="tutor-assignment-form"><label className="form-label">Tutor name<input value={tutorName} onChange={(event) => setTutorName(event.target.value)} placeholder="Enter the tutor's profile name"/></label><div className="tutor-assignment-programmes"><b>Assigned programmes</b>{structure.programmes.length ? structure.programmes.map((programme) => <label key={programme.id}><input type="checkbox" checked={assignedProgrammes.includes(programme.name)} onChange={() => setAssignedProgrammes((current) => current.includes(programme.name) ? current.filter((item) => item !== programme.name) : [...current, programme.name])}/>{programme.name}</label>) : <small>Create programmes before assigning a tutor.</small>}</div><button className="button primary" onClick={saveAssignment} disabled={saving || loading}><Plus size={14}/> Save assignment</button></div><div className="tutor-assignment-list">{assignments.map((assignment) => <div className="academic-record" key={assignment.tutorName}><span className="academic-record-icon"><UserRound size={16}/></span><span><b>{assignment.tutorName}</b><small>{assignment.programmes.join(' · ')}</small></span><button className="icon-button danger-icon" disabled={saving || loading} aria-label={`Remove ${assignment.tutorName} assignment`} onClick={() => removeAssignment(assignment.tutorName)}><Trash2 size={15}/></button></div>)}{assignments.length === 0 && <div className="academic-empty">No tutor assignments configured.</div>}</div></section>}
-    {canManage && kind && <div className="modal-backdrop" onClick={closeDialog}><section ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="academic-record-title" onClick={(event) => event.stopPropagation()}><div className="modal-head"><div><h2 id="academic-record-title">Add {kind === 'unit' ? 'organizational unit' : kind}</h2><p>{kind === 'unit' ? 'Choose any name and unit type that matches your institution.' : 'Parent relationships are optional and can be configured as needed.'}</p></div><button className="icon-button" onClick={closeDialog} aria-label="Close dialog"><X size={18}/></button></div>
-      <label className="form-label">{kind === 'unit' ? 'Unit name' : kind === 'department' ? 'Department name' : 'Programme name'}<input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={kind === 'unit' ? 'e.g. School of Public Health' : kind === 'department' ? 'e.g. Department of Nursing' : 'e.g. Public Health'}/></label>
-      {kind === 'unit' && <><label className="form-label">Unit type<input list="academic-unit-types" value={unitType} onChange={(event) => setUnitType(event.target.value)} placeholder="Faculty, College, School..."/><datalist id="academic-unit-types">{['Faculty', 'College', 'School', 'Institute', 'Centre'].map((type) => <option key={type} value={type}/>)}</datalist></label><label className="form-label">Parent unit (optional)<select value={parentUnitId} onChange={(event) => setParentUnitId(event.target.value)}><option value="">Top-level unit</option>{structure.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select></label></>}
-      {kind === 'department' && <label className="form-label">Parent unit (optional)<select value={unitId} onChange={(event) => setUnitId(event.target.value)}><option value="">No parent unit</option>{structure.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select></label>}
-      {kind === 'programme' && <><label className="form-label">Department (optional)<select value={departmentId} onChange={(event) => { setDepartmentId(event.target.value); if (event.target.value) setUnitId('') }}><option value="">No department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label><label className="form-label">Organizational unit (optional)<select value={unitId} disabled={Boolean(departmentId)} onChange={(event) => setUnitId(event.target.value)}><option value="">No unit</option>{structure.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select>{selectedUnit && <small className="academic-parent-note">Programme will be listed under {selectedUnit.name}.</small>}</label></>}
-      <div className="modal-actions"><button className="button secondary" onClick={closeDialog}>Cancel</button><button className="button primary" onClick={createRecord} disabled={saving || loading}>Create {kind === 'unit' ? 'unit' : kind}</button></div>
+
+    <section className="card academic-hierarchy-card">
+      <div className="academic-hierarchy-heading">
+        <div><span className="academic-section-eyebrow">INSTITUTION ORGANIZATION</span><h2>Academic hierarchy</h2><p>Review each unit and its departments and programmes. Edit a record from its row.</p></div>
+        {canManage && <div className="academic-hierarchy-actions"><button className="button secondary small" onClick={() => openDialog('department')} disabled={loading || Boolean(loadError)}><Plus size={14}/> Department</button><button className="button secondary small" onClick={() => openDialog('programme')} disabled={loading || Boolean(loadError)}><Plus size={14}/> Programme</button></div>}
+      </div>
+      {totalVisible === 0 ? <div className="academic-hierarchy-empty"><Building2 size={22}/><b>{role === 'Class Tutor' ? 'No assigned academic structure' : 'Your academic structure is empty'}</b><span>{role === 'Class Tutor' ? 'Ask an administrator to assign programmes to your profile.' : 'Add an organizational unit, department or programme to get started.'}</span></div> : <div className="academic-hierarchy-tree">
+        {rootUnits.map((unit) => renderUnit(unit))}
+        {standaloneDepartments.map(renderDepartment)}
+        {standaloneProgrammes.map(renderProgramme)}
+      </div>}
+    </section>
+
+    {canManage && <section className="card academic-structure-card tutor-assignments-card"><div className="card-head"><div><h2>Tutor programme assignments</h2><p>Assign active Class Tutor members. Invite new tutors by email; they become selectable after accepting.</p></div><span className="academic-record-icon purple"><UserRound size={16}/></span></div><div className="tutor-assignment-form"><label className="form-label">Institution tutor<select value={tutorUserId} onChange={(event) => setTutorUserId(event.target.value)}><option value="">Select an active Class Tutor</option>{tutorMembers.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.email}</option>)}</select></label><div className="tutor-assignment-programmes"><b>Assigned programmes</b>{structure.programmes.length ? structure.programmes.map((programme) => <label key={programme.id}><input type="checkbox" checked={assignedProgrammes.includes(programme.name)} onChange={() => setAssignedProgrammes((current) => current.includes(programme.name) ? current.filter((item) => item !== programme.name) : [...current, programme.name])}/>{programme.name}</label>) : <small>Create programmes before assigning a tutor.</small>}</div><button className="button primary" onClick={saveAssignment} disabled={saving || loading || Boolean(loadError)}><Plus size={14}/> Save assignment</button></div><div className="tutor-invite-row"><label className="form-label">Tutor not listed? Invite by email<input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="tutor@institution.edu"/></label><button className="button secondary" onClick={() => void inviteTutor()} disabled={invitingTutor}>{invitingTutor ? 'Sending…' : 'Send invitation'}</button></div><div className="tutor-assignment-list">{assignments.map((assignment) => <div className="academic-record" key={assignment.tutorUserId ?? assignment.tutorName}><span className="academic-record-icon"><UserRound size={16}/></span><span><b>{assignment.tutorName}</b><small>{assignment.programmes.join(' · ')}</small></span><button className="icon-button danger-icon" disabled={saving || loading} aria-label={`Remove ${assignment.tutorName} assignment`} onClick={() => void removeAssignment(assignment.tutorUserId)}><Trash2 size={15}/></button></div>)}{assignments.length === 0 && <div className="academic-empty">No tutor assignments configured.</div>}</div></section>}
+
+    {canManage && kind && <div className="modal-backdrop" onClick={closeDialog}><section ref={dialogRef} className="modal academic-record-dialog" role="dialog" aria-modal="true" aria-labelledby="academic-record-title" onClick={(event) => event.stopPropagation()}>
+      <div className="modal-head"><div><span className="academic-section-eyebrow">{editingId ? 'EDIT RECORD' : 'ADD TO HIERARCHY'}</span><h2 id="academic-record-title">{editingId ? `Edit ${recordKindLabel(kind).toLowerCase()}` : `Add ${recordKindLabel(kind).toLowerCase()}`}</h2><p>{kind === 'unit' ? 'Set its name, unit type and optional parent unit.' : kind === 'department' ? 'Place the department under an organizational unit, or leave it institution-wide.' : 'Place the programme under a department, a unit, or leave it institution-wide.'}</p></div><button className="icon-button" onClick={closeDialog} aria-label="Close dialog"><X size={18}/></button></div>
+      <label className="form-label">{kind === 'unit' ? 'Unit name' : kind === 'department' ? 'Department name' : 'Programme name'}<input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={kind === 'unit' ? 'e.g. Faculty of Science' : kind === 'department' ? 'e.g. Department of Computing' : 'e.g. Computer Science'}/></label>
+      {kind === 'unit' && <><label className="form-label">Unit type<input list="academic-unit-types" value={unitType} onChange={(event) => setUnitType(event.target.value)} placeholder="Faculty, College, School…"/><datalist id="academic-unit-types">{['Faculty', 'College', 'School', 'Institute', 'Centre'].map((type) => <option key={type} value={type}/>)}</datalist></label><label className="form-label">Parent unit<select value={parentUnitId} onChange={(event) => setParentUnitId(event.target.value)}><option value="">Top-level unit</option>{unitOptions.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select></label></>}
+      {kind === 'department' && <label className="form-label">Organizational unit<select value={unitId} onChange={(event) => setUnitId(event.target.value)}><option value="">Institution-wide department</option>{structure.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select></label>}
+      {kind === 'programme' && <><label className="form-label">Department<select value={departmentId} onChange={(event) => { setDepartmentId(event.target.value); if (event.target.value) setUnitId('') }}><option value="">No department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label><label className="form-label">Organizational unit<select value={unitId} disabled={Boolean(departmentId)} onChange={(event) => setUnitId(event.target.value)}><option value="">Institution-wide programme</option>{structure.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select>{selectedUnit && <small className="academic-parent-note">This programme will appear under {selectedUnit.name}.</small>}</label></>}
+      <div className="modal-actions"><button className="button secondary" onClick={closeDialog}>Cancel</button><button className="button primary" onClick={() => void saveRecord()} disabled={saving || loading}>{saving ? 'Saving…' : editingId ? 'Save changes' : `Create ${kind === 'unit' ? 'unit' : kind}`}</button></div>
     </section></div>}
   </div>
+}
+
+function recordKindLabel(kind: RecordKind): string {
+  return kind === 'unit' ? 'Organizational unit' : kind === 'department' ? 'Department' : 'Programme'
 }

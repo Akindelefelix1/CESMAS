@@ -23,6 +23,7 @@
 .admin-footnote{margin:14px 0 0}
 .admin-footer{margin:14px 2px 0}
 .admin-panel input[type=checkbox]{width:15px;height:15px;accent-color:#4169e1;cursor:pointer}
+.role-permissions-table{min-width:620px}.role-permissions-table th:not(:first-child),.role-permissions-table td:not(:first-child){width:105px;text-align:center}.role-permission-group th{padding:12px 10px 7px;background:var(--bg);color:var(--muted);font-size:9px;letter-spacing:.09em;text-transform:uppercase}.role-permissions-table tbody+tbody .role-permission-group th{border-top:1px solid var(--border)}.role-permissions-table input:disabled{cursor:not-allowed;opacity:.35}.admin-permission-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px}.admin-permission-actions .admin-footnote{margin:0}.admin-permission-error{margin:10px 0;padding:11px 13px;border:1px solid #f3caca;border-radius:8px;background:#fff8f7;color:#a33636;font-size:11px}
 .report-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .report-toolbar .segmented{margin:0}
 .report-session{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:10px}
@@ -31,7 +32,7 @@
 .report-chart{height:270px;margin-top:12px}
 .report-note{color:var(--muted);font-size:10px;margin:8px 0 0}
 .saved-reports{margin-top:14px}
-@media(max-width:700px){.admin-section-head{flex-direction:column}.admin-role-select{width:100%}.settings-grid{grid-template-columns:1fr}.report-toolbar{align-items:flex-start;flex-direction:column}.report-toolbar .segmented{width:100%;overflow:auto}.report-chart{height:230px}.admin-tabs{margin-left:-4px;margin-right:-4px}}
+@media(max-width:700px){.admin-section-head{flex-direction:column}.admin-role-select{width:100%}.settings-grid{grid-template-columns:1fr}.report-toolbar{align-items:flex-start;flex-direction:column}.report-toolbar .segmented{width:100%;overflow:auto}.report-chart{height:230px}.admin-tabs{margin-left:-4px;margin-right:-4px}.admin-permission-actions{align-items:flex-start;flex-direction:column}.admin-permission-actions .button{width:100%}}
 /* Keep the navigation in step with the selected app theme. */
 .app:not(.dark) .sidebar{background:#fff;color:#4b5568;border-right:1px solid #e9ebf0}
 .app:not(.dark) .brand{border-bottom-color:#e9ebf0}

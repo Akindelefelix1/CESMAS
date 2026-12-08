@@ -4,7 +4,7 @@ export type AcademicUnit = { id: string; name: string; type: string; parentUnitI
 export type AcademicDepartment = { id: string; name: string; unitId?: string }
 export type AcademicProgramme = { id: string; name: string; departmentId?: string; unitId?: string }
 export type AcademicStructure = { units: AcademicUnit[]; departments: AcademicDepartment[]; programmes: AcademicProgramme[] }
-export type AcademicStructureData = AcademicStructure & { tutorAssignments: ({ tutorName: string; programmes: string[]; fixedLectureTimes?: { id: string; title: string; programme: string; cohort: string; day: string; startTime: string; endTime: string; location: string }[] })[] }
+export type AcademicStructureData = AcademicStructure & { tutorAssignments: ({ tutorUserId?: string; tutorName: string; programmes: string[]; fixedLectureTimes?: { id: string; title: string; programme: string; cohort: string; day: string; startTime: string; endTime: string; location: string }[] })[] }
 
 export const academicStructureStorageKey = 'cesmas.academic-structure.v1'
 export const academicStructureChangedEvent = 'cesmas-academic-structure-change'
@@ -41,16 +41,16 @@ export async function persistAcademicStructure(data: AcademicStructureData): Pro
   return saved
 }
 
-export function getAcademicStructure(): AcademicStructure {
+export function getAcademicStructure(): AcademicStructureData {
   try {
     const saved = localStorage.getItem(academicStructureStorageKey)
-    if (!saved) return emptyStructure
+    if (!saved) return emptyData
     const parsed = JSON.parse(saved) as Partial<AcademicStructure> & { _ownerId?: string }
     const ownerId = getApiAuth()?.user.id
-    if (parsed._ownerId !== ownerId) return emptyStructure
-    return { ...emptyStructure, ...parsed }
+    if (parsed._ownerId !== ownerId) return emptyData
+    return { ...emptyData, ...parsed }
   } catch {
-    return emptyStructure
+    return emptyData
   }
 }
 

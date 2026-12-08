@@ -10,13 +10,13 @@ import { setTimeout as delay } from 'node:timers/promises'
 const root = resolve(import.meta.dirname, '..')
 const routes = [
   ['/', 'Good morning, Adesuwa'], ['/calendar', 'Academic calendar'], ['/admissions', 'Admissions'],
-  ['/students', 'Students'], ['/students/CHU-24-0381', 'Amara Okafor'], ['/academics', 'Academics'], ['/registration', 'Course registration'],
-  ['/teaching', 'Teaching & learning'], ['/attendance', 'Attendance'], ['/examinations', 'Examinations'],
-  ['/results', 'Results & transcripts'], ['/save', 'CephasSave'], ['/deferments', 'Deferments'],
-  ['/counselling', 'Guidance & counselling'], ['/office-hours', 'Office hours'], ['/simulations', 'Simulations'],
-  ['/finance', 'Finance'], ['/finance/transaction/CHU-24-0381', 'Transaction details'], ['/library', 'E-Library'], ['/campus-services', 'Campus services'],
+  ['/students', 'Students'], ['/students/CHU-24-0381', 'Amara Okafor'], ['/academics', 'Academic structure'], ['/registration', 'Course registration analytics'],
+  ['/teaching', 'Teaching & learning'], ['/attendance', 'Class attendance'], ['/examinations', 'Examinations'],
+  ['/results', 'Results & transcripts'], ['/save', 'Good morning, Adesuwa'], ['/deferments', 'Deferment requests'],
+  ['/counselling', 'Guidance & counselling'], ['/office-hours', 'Office hours'], ['/simulations', 'Good morning, Adesuwa'],
+  ['/finance', 'Finance'], ['/finance/transaction/CHU-24-0381', 'Transaction details'], ['/library', 'E-Library'], ['/campus-services', 'Overview'],
   ['/hr', 'Human resources'], ['/research', 'Research'], ['/quality', 'Quality & accreditation'],
-  ['/communication', 'Communication'], ['/reports', 'Reports & analytics'], ['/reports/saved/RPT-017', 'Fee collection summary'], ['/administration', 'Administration'],
+  ['/communication', 'Announcements'], ['/reports', 'Reports & analytics'], ['/reports/saved/RPT-017', 'Fee collection summary'], ['/administration', 'Administration'],
   ['/admissions/application/APP-26-01834', 'Mariam Yusuf'],
   ['/ai', 'AI assistants'],
 ]
@@ -186,6 +186,22 @@ test('profile settings opens as a full page rather than a dialog', async () => {
   assert.equal(await evaluate('document.querySelector("h1")?.innerText.trim()'), 'Profile settings')
   assert.equal(await evaluate('document.querySelector(".profile-settings-page") !== null'), true)
   assert.equal(await evaluate('document.querySelector(".modal-backdrop") === null'), true)
+})
+
+test('academic structure presents unit, department, and programme relationships as a hierarchy', async () => {
+  await evaluate(`(() => {
+    localStorage.clear()
+    localStorage.setItem('cesmas.academic-structure.v1', JSON.stringify({
+      units: [{ id: 'unit-1', name: 'Faculty of Science', type: 'Faculty' }],
+      departments: [{ id: 'department-1', name: 'Department of Computing', unitId: 'unit-1' }],
+      programmes: [{ id: 'programme-1', name: 'Computer Science', departmentId: 'department-1' }],
+      tutorAssignments: [],
+    }))
+  })()`)
+  await visit('/academics')
+  await waitFor('document.querySelector(".academic-tree-row.programme") !== null', 'academic hierarchy')
+  assert.equal(await evaluate('document.querySelector(".academic-tree-branch.unit .academic-tree-branch.department .academic-tree-row.programme")?.innerText.includes("Computer Science")'), true)
+  assert.equal(await evaluate('document.querySelectorAll(".academic-edit-button").length'), 3)
 })
 
 test('development role switcher changes dashboards, navigation, and direct route access', async () => {

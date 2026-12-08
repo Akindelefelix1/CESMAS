@@ -30,14 +30,14 @@ export function InstitutionLoginPage({ onLogin }: { onLogin: () => void }) {
     <main className="public-access institution-onboarding">
       <header className="public-access-header">
         <Link className="public-access-brand" to="/"><span><Building2 size={19}/></span><b>cephas <small>HIGHERED</small></b></Link>
-        <span>INSTITUTION ADMINISTRATOR</span>
+        <span>INSTITUTION MEMBER</span>
       </header>
       <div className="public-access-content onboarding-content">
         <section className="applicant-login-card institution-login-card">
           <span className="public-form-icon"><Building2 size={18}/></span>
           <span className="public-eyebrow">INSTITUTION PORTAL</span>
           <h1>Welcome back</h1>
-          <p>Sign in with the administrator email and password used to register your institution.</p>
+          <p>Sign in with the email address and password for your institution account.</p>
           <form onSubmit={submit} noValidate>
             <label>Email address<span className="public-input-wrap"><Mail size={15}/><input autoComplete="username" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="admin@institution.edu"/></span></label>
             <label>Password<span className="public-input-wrap"><LockKeyhole size={15}/><input autoComplete="current-password" type={showPassword ? 'text' : 'password'} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/><button className="public-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? <EyeOff size={15}/> : <Eye size={15}/>}</button></span></label>

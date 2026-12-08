@@ -1,5 +1,5 @@
 export type FixedLectureTime = { id: string; title: string; programme: string; cohort: string; day: string; startTime: string; endTime: string; location: string }
-export type TutorAssignment = { tutorName: string; programmes: string[]; fixedLectureTimes?: FixedLectureTime[] }
+export type TutorAssignment = { tutorUserId?: string; tutorName: string; programmes: string[]; fixedLectureTimes?: FixedLectureTime[] }
 export const tutorAssignmentsStorageKey = 'cesmas.tutor-assignments.v1'
 
 export function getTutorAssignments(): TutorAssignment[] {
