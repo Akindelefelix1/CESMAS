@@ -10,6 +10,7 @@ import { RouteErrorBoundary } from './shared/RouteErrorBoundary';
 import { LoadingState } from './shared/LoadingState';
 import { GlobalSearch } from './shared/GlobalSearch';
 import { clearApplicantSession, getApplicantSession, getInstitutionToday, saveApplicantSession, type ApplicantSession } from './features/admissions/applicant-auth';
+import { clearApiAuth, getApiAuth, signOut as signOutApi, type AuthResponse } from './features/auth/api-auth';
 import { allowedPathsForRole } from './mocks/role-access';
 import { academicStructureStorageKey, getAcademicStructure } from './features/academics/academic-structure';
 import './features/academics/admin-academic-overview.css';
@@ -28,6 +29,7 @@ const ApplicantOwnApplicationPage = lazy(() => import('./features/admissions/App
 const PublicApplicationPage = lazy(() => import('./features/admissions/ApplicantAccessPages').then((module) => ({ default: module.PublicApplicationPage })));
 const ApplicantLoginPage = lazy(() => import('./features/admissions/ApplicantAccessPages').then((module) => ({ default: module.ApplicantLoginPage })));
 const InstitutionOnboardingPage = lazy(() => import('./features/auth/InstitutionOnboardingPage').then((module) => ({ default: module.InstitutionOnboardingPage })));
+const InstitutionLoginPage = lazy(() => import('./features/auth/InstitutionLoginPage').then((module) => ({ default: module.InstitutionLoginPage })));
 const FinancePage = lazy(() => import('./features/finance/FinancePage'));
 const TransactionDetailPage = lazy(() => import('./features/finance/TransactionDetailPage'));
 const ReportsPage = lazy(() => import('./features/reports/ReportsPage'));
@@ -45,6 +47,7 @@ const TutorWorkPage = lazy(() => import('./features/workspaces/TutorWorkPage'));
 const EnrollmentChart = lazy(() => import('./features/dashboard/EnrollmentChart'));
 const RoleDashboard = lazy(() => import('./features/dashboard/RoleDashboard').then((module) => ({ default: module.RoleDashboard })));
 type AcademicSession = '2026/2027' | '2025/2026';
+const roleForAuth = (auth: AuthResponse | null): Role => auth && roles.includes(auth.user.role as Role) ? auth.user.role as Role : 'Institution Administrator';
 const GuidanceCounsellingPage = lazy(() => import('./features/student-services/GuidanceCounsellingPage'));
 const ExaminationsPage = lazy(() => import('./features/examinations/ExaminationsPage'));
 const AiAssistantsPage = lazy(() => import('./features/student-services/AiAssistantsPage'));
@@ -57,12 +60,14 @@ const nav: {group:string;items:[string,string,string][]}[] = [
 ];
 const iconMap: Record<string, typeof LayoutDashboard> = {LayoutDashboard,CalendarDays,ArrowDownLeft,Users,GraduationCap,Check,BookOpen,Wallet,Library,Building2,Sparkles,Activity,Settings2,ClipboardList,CalendarClock,HeartHandshake,CalendarCheck2,FileCheck2,BadgeCheck,Building,MessageSquare,ChartNoAxesCombined};
 function App(){
- const [applicantSession,setApplicantSession]=useState<ApplicantSession|null>(()=>getApplicantSession()); const [role,setRole]=useState<Role>(()=>{const session=getApplicantSession();return session?.status==='Accepted'?'Student':session?'Applicant':'Institution Administrator'}); const [collapsed,setCollapsed]=useState(false); const [expandedGroup,setExpandedGroup]=useState(()=>{try{return localStorage.getItem('cesmas.sidebar-groups.v1')??'OVERVIEW'}catch{return 'OVERVIEW'}}); const [mobileOpen,setMobileOpen]=useState(false); const [dark,setDark]=useState(false); const [notice,setNotice]=useState(false); const [profileOpen,setProfileOpen]=useState(false); const [confirmLogout,setConfirmLogout]=useState(false);
+ const [applicantSession,setApplicantSession]=useState<ApplicantSession|null>(()=>getApplicantSession()); const [apiAuth,setApiAuth]=useState<AuthResponse|null>(()=>getApiAuth()); const [role,setRole]=useState<Role>(()=>{const applicant=getApplicantSession();return applicant?.status==='Accepted'?'Student':applicant?'Applicant':roleForAuth(getApiAuth())}); const [collapsed,setCollapsed]=useState(false); const [expandedGroup,setExpandedGroup]=useState(()=>{try{return localStorage.getItem('cesmas.sidebar-groups.v1')??'OVERVIEW'}catch{return 'OVERVIEW'}}); const [mobileOpen,setMobileOpen]=useState(false); const [dark,setDark]=useState(false); const [notice,setNotice]=useState(false); const [profileOpen,setProfileOpen]=useState(false); const [confirmLogout,setConfirmLogout]=useState(false);
  const notificationRef=useRef<HTMLDivElement>(null); const profileRef=useRef<HTMLDivElement>(null);
  const location=useLocation(); const navigate=useNavigate();
-  const profileName=(role==='Applicant'||role==='Student')&&applicantSession?applicantSession.name:'Adesuwa Okonkwo'; const profileInitials=profileName.split(/\s+/).slice(0,2).map((part)=>part[0]).join('').toUpperCase();
+  const profileName=(role==='Applicant'||role==='Student')&&applicantSession?applicantSession.name:apiAuth?.user.name??'Adesuwa Okonkwo'; const profileInitials=profileName.split(/\s+/).slice(0,2).map((part)=>part[0]).join('').toUpperCase();
   const onApplicantLogin=(session:ApplicantSession)=>{saveApplicantSession(session);setApplicantSession(session);setRole(session.status==='Accepted'?'Student':'Applicant')};
- const onSignOut=()=>{setProfileOpen(false);if((role==='Applicant'||role==='Student')&&applicantSession){clearApplicantSession();setApplicantSession(null);setRole('Institution Administrator');navigate('/applicant/login',{replace:true});return}setConfirmLogout(false);setRole('Institution Administrator');navigate('/applicant/login',{replace:true});toast.success('You have been signed out.')};
+ const onInstitutionLogin=()=>{const session=getApiAuth();setApiAuth(session);setRole(roleForAuth(session));navigate('/',{replace:true})};
+ const onSignOut=()=>{setProfileOpen(false);if((role==='Applicant'||role==='Student')&&applicantSession){clearApplicantSession();setApplicantSession(null);setRole('Institution Administrator');navigate('/applicant/login',{replace:true});return}setConfirmLogout(false);void signOutApi().finally(()=>{clearApiAuth();setApiAuth(null);setRole('Institution Administrator');navigate('/institution/login',{replace:true});toast.success('You have been signed out.')})};
+ useEffect(()=>{const syncAuth=()=>{const latest=getApiAuth();setApiAuth(latest);if(latest)setRole(roleForAuth(latest))};window.addEventListener('cesmas-auth-change',syncAuth);window.addEventListener('storage',syncAuth);return()=>{window.removeEventListener('cesmas-auth-change',syncAuth);window.removeEventListener('storage',syncAuth)}},[]);
  useEffect(()=>{const syncApplicantAccess=()=>{if(!applicantSession)return;const latest=getApplicantSession();if(!latest)return;setApplicantSession(latest);setRole(latest.status==='Accepted'?'Student':'Applicant')};window.addEventListener('storage',syncApplicantAccess);return()=>window.removeEventListener('storage',syncApplicantAccess)},[applicantSession]);
  useEffect(()=>{if(!notice&&!profileOpen&&!mobileOpen)return;const closeOnOutside=(event:PointerEvent)=>{const target=event.target;if(!(target instanceof Node))return;if(notice&&!notificationRef.current?.contains(target))setNotice(false);if(profileOpen&&!profileRef.current?.contains(target))setProfileOpen(false)};const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==='Escape'){setNotice(false);setProfileOpen(false);setMobileOpen(false)}};document.addEventListener('pointerdown',closeOnOutside);document.addEventListener('keydown',closeOnEscape);return()=>{document.removeEventListener('pointerdown',closeOnOutside);document.removeEventListener('keydown',closeOnEscape)}},[notice,profileOpen,mobileOpen]);
   const current=nav.flatMap(g=>g.items).find(i=>i[1]===location.pathname)?.[0] ?? (location.pathname==='/my-application'?'My application':location.pathname.startsWith('/students/')?'Student record':location.pathname.startsWith('/admissions/application/')?'Application review':location.pathname.startsWith('/finance/transaction/')?'Transaction details':location.pathname.startsWith('/reports/saved/')?'Report details':'Overview');
@@ -73,6 +78,7 @@ function App(){
   if(location.pathname.startsWith('/apply/'))return <Suspense fallback={<LoadingState label="Loading application form..."/>}><Routes><Route path="/apply/:slug" element={<PublicApplicationPage/>}/></Routes></Suspense>;
   if(location.pathname==='/applicant/login')return <Suspense fallback={<LoadingState label="Loading applicant sign in..."/>}><ApplicantLoginPage onLogin={onApplicantLogin}/></Suspense>;
   if(location.pathname==='/institution/onboarding')return <Suspense fallback={<LoadingState label="Loading institution onboarding..."/>}><InstitutionOnboardingPage/></Suspense>;
+  if(location.pathname==='/institution/login')return <Suspense fallback={<LoadingState label="Loading institution sign in..."/>}><InstitutionLoginPage onLogin={onInstitutionLogin}/></Suspense>;
  return <div className={dark?'app dark':'app'}>
   <aside id="app-sidebar" className={`sidebar ${collapsed?'collapsed':''} ${mobileOpen?'mobile-open':''}`}>
     <div className="brand"><span className="brand-mark"><GraduationCap size={19}/></span>{!collapsed&&<span className="brand-copy"><b>cephas</b><small>HIGHERED</small></span>}<button className="icon-button sidebar-collapse" onClick={()=>setCollapsed(!collapsed)} aria-label={collapsed?'Expand sidebar':'Collapse sidebar'} title={collapsed?'Expand sidebar':'Collapse sidebar'} aria-expanded={!collapsed} aria-controls="app-sidebar">{collapsed?<PanelLeftOpen size={17}/>:<PanelLeftClose size={17}/>}</button><button className="icon-button sidebar-close" onClick={()=>setMobileOpen(false)} aria-label="Close navigation"><X size={18}/></button></div>

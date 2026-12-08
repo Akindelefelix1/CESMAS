@@ -38,6 +38,7 @@
 .public-success-message svg{flex:none}
 .applicant-login-card{width:min(420px,100%);padding:30px}
 .applicant-login-card>.public-form-icon{margin-bottom:18px}
+.applicant-login-card .public-submit{margin-bottom:10px}
 .applicant-login-card h1{font-size:23px}
 .applicant-login-card>p{margin-bottom:20px}
 .public-input-wrap{height:37px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid #dfe4ed;border-radius:6px;background:#fff;color:#8b96aa}

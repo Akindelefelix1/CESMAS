@@ -344,7 +344,7 @@ export function InstitutionOnboardingPage() {
               {notice && <div className="public-success-message" role="status">{notice}</div>}
               {error && <p className="public-form-error" role="alert">{error}</p>}
               <div className="onboarding-actions">
-                <Link className="public-back-link" to="/applicant/login"><ArrowLeft size={14} /> Back to sign in</Link>
+                <Link className="public-back-link" to="/institution/login"><ArrowLeft size={14} /> Back to institution sign in</Link>
                 <button className="button primary" disabled={busy}>
                   {busy ? 'Sending code…' : 'Continue to verification'} <ArrowRight size={15} />
                 </button>
