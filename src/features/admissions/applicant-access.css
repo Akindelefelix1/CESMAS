@@ -42,7 +42,10 @@
 .applicant-login-card>p{margin-bottom:20px}
 .public-input-wrap{height:37px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid #dfe4ed;border-radius:6px;background:#fff;color:#8b96aa}
 .public-input-wrap:focus-within{border-color:#7e96ed;outline:3px solid #e7edff}
-.public-input-wrap input{height:33px;padding:0;border:0;outline:0!important;background:transparent}
+.public-input-wrap input{height:33px;flex:1;min-width:0;padding:0;border:0;outline:0!important;background:transparent}
+.public-input-wrap .public-password-toggle{width:28px;height:28px;display:grid;place-items:center;flex:none;padding:0;border:0;border-radius:5px;background:transparent;color:#7b879e;cursor:pointer}
+.public-input-wrap .public-password-toggle:hover{background:#edf2ff;color:#4169e1}
+.public-input-wrap .public-password-toggle:focus-visible{outline:2px solid #7e96ed;outline-offset:1px}
 .public-back-link{display:flex;align-items:center;justify-content:center;gap:5px;margin:13px auto 0;padding:5px;border:0;background:transparent;color:#748098;font-size:9px}
 .public-back-link:hover{color:#3657bf}
 .public-message-card{max-width:460px;text-align:center;padding:34px}
