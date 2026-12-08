@@ -1,0 +1,25 @@
+.profile-settings-backdrop{z-index:55}
+.profile-settings-modal{width:min(100%,520px)}
+.profile-settings-modal .modal-head{margin-bottom:20px}
+.profile-settings-modal .modal-head h2{margin-top:4px}
+.profile-settings-eyebrow{color:#6279c8;font-size:9px;font-weight:700;letter-spacing:1px}
+.profile-settings-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.profile-settings-field{display:flex;min-width:0;flex-direction:column;gap:6px;color:var(--muted);font-size:10px;font-weight:600}
+.profile-settings-field input{width:100%;min-width:0}
+.profile-settings-field input[readonly]{opacity:.78}
+.profile-settings-field small{font-size:9px;font-weight:400;color:var(--muted)}
+.profile-settings-identity{display:flex;align-items:center;gap:10px;margin:16px 0;padding:11px 12px;border:1px solid var(--border);border-radius:7px;color:#5872cd}
+.profile-settings-identity span{display:flex;min-width:0;flex-direction:column;gap:3px}
+.profile-settings-identity b{overflow:hidden;color:var(--ink);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.profile-settings-identity small{color:var(--muted);font-size:9px}
+.profile-alert-setting{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:8px;cursor:pointer}
+.profile-alert-icon{width:31px;height:31px;display:grid;flex:none;place-items:center;border-radius:7px;background:#eef2ff;color:#5572d3}
+.profile-alert-copy{display:flex;min-width:0;flex:1;flex-direction:column;gap:4px}
+.profile-alert-copy b{color:var(--ink);font-size:10px}
+.profile-alert-copy small{color:var(--muted);font-size:9px;line-height:1.45}
+.profile-alert-setting input{width:16px;height:16px;accent-color:#4169e1;flex:none}
+.profile-settings-loading{display:flex;align-items:center;justify-content:center;gap:9px;min-height:120px;color:var(--muted);font-size:11px}
+.profile-settings-error,.profile-settings-success{margin:13px 0 0;font-size:10px;line-height:1.5}
+.profile-settings-error{color:#b42318}
+.profile-settings-success{color:#15803d}
+@media(max-width:520px){.profile-settings-fields{grid-template-columns:1fr}.profile-settings-modal{padding:17px}}

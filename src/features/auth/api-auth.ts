@@ -1,5 +1,7 @@
 export type ApiUser = { id: string; email: string; name: string; role: string }
 export type AuthResponse = { accessToken: string; refreshToken: string; user: ApiUser }
+export type ApiProfile = { id: string; email: string; name: string; role: string; institutionName: string; loginEmailAlerts: boolean }
+type ApiError = { message?: string | string[] }
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:3000/api/v1'
 const storageKey = 'cesmas.auth.v1'
@@ -14,6 +16,58 @@ export function saveApiAuth(auth: AuthResponse): void {
 export function clearApiAuth(): void {
   localStorage.removeItem(storageKey)
   window.dispatchEvent(new Event('cesmas-auth-change'))
+}
+
+async function responseError(response: Response): Promise<Error> {
+  const result = await response.json().catch(() => null) as ApiError | null
+  const message = Array.isArray(result?.message) ? result.message.join(', ') : result?.message
+  return new Error(message ?? `Request failed (${response.status}).`)
+}
+
+async function authenticatedRequest(path: string, init: RequestInit = {}): Promise<Response> {
+  let auth = getApiAuth()
+  if (!auth) throw new Error('Sign in to your institution account to manage profile settings.')
+  const send = (token: string) => fetch(`${apiBase}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...init.headers, Authorization: `Bearer ${token}` },
+  })
+  let response = await send(auth.accessToken)
+  if (response.status === 401 && auth.refreshToken) {
+    const refreshResponse = await fetch(`${apiBase}/auth/refresh`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: auth.refreshToken }),
+    })
+    if (refreshResponse.ok) {
+      auth = await refreshResponse.json() as AuthResponse
+      saveApiAuth(auth)
+      response = await send(auth.accessToken)
+    } else {
+      clearApiAuth()
+      throw new Error('Your session expired. Sign in again to manage profile settings.')
+    }
+  }
+  return response
+}
+
+export async function getApiProfile(): Promise<ApiProfile> {
+  const response = await authenticatedRequest('/auth/profile')
+  if (!response.ok) throw await responseError(response)
+  return await response.json() as ApiProfile
+}
+
+export async function updateApiProfile(input: Pick<ApiProfile, 'name' | 'loginEmailAlerts'>): Promise<ApiProfile> {
+  const response = await authenticatedRequest('/auth/profile', { method: 'PATCH', body: JSON.stringify(input) })
+  if (!response.ok) throw await responseError(response)
+  const profile = await response.json() as ApiProfile
+  const auth = getApiAuth()
+  if (auth) saveApiAuth({ ...auth, user: { ...auth.user, name: profile.name, email: profile.email, role: profile.role } })
+  return profile
+}
+
+export async function unsubscribeLoginAlerts(token: string): Promise<void> {
+  const response = await fetch(`${apiBase}/auth/login-alerts/unsubscribe`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+  })
+  if (!response.ok) throw await responseError(response)
 }
 
 export async function signIn(email: string, password: string): Promise<AuthResponse> {
