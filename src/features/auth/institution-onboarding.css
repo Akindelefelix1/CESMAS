@@ -25,18 +25,23 @@
   box-shadow: 0 22px 65px #20375b12;
 }
 
-.institution-login-card .institution-remember-me {
+.institution-login-card form .institution-remember-me {
   display: flex;
+  flex-direction: row;
   align-items: center;
+  justify-content: flex-start;
+  width: 100%;
   gap: 9px;
   margin: 0 0 14px;
   color: #68758e;
   font-size: 12px;
   line-height: 1.4;
+  text-align: left;
   cursor: pointer;
 }
 
-.institution-login-card .institution-remember-me input {
+.institution-login-card form .institution-remember-me input {
+  flex: 0 0 15px;
   width: 15px;
   height: 15px;
   margin: 0;
