@@ -5,6 +5,7 @@ type ApiError = { message?: string | string[] }
 
 export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? (import.meta.env.DEV ? '/api/v1' : 'http://localhost:3000/api/v1')
 const storageKey = 'cesmas.auth.v1'
+const sessionStorageKey = 'cesmas.auth.session.v1'
 
 export async function fetchApi(path: string, init?: RequestInit): Promise<Response> {
   try {
@@ -15,14 +16,22 @@ export async function fetchApi(path: string, init?: RequestInit): Promise<Respon
 }
 
 export function getApiAuth(): AuthResponse | null {
-  try { const raw = localStorage.getItem(storageKey); return raw ? JSON.parse(raw) as AuthResponse : null } catch { return null }
+  try {
+    const raw = sessionStorage.getItem(sessionStorageKey) ?? localStorage.getItem(storageKey)
+    return raw ? JSON.parse(raw) as AuthResponse : null
+  } catch { return null }
 }
-export function saveApiAuth(auth: AuthResponse): void {
-  localStorage.setItem(storageKey, JSON.stringify(auth))
+export function saveApiAuth(auth: AuthResponse, rememberMe?: boolean): void {
+  const persist = rememberMe ?? localStorage.getItem(storageKey) !== null
+  localStorage.removeItem(storageKey)
+  sessionStorage.removeItem(sessionStorageKey)
+  if (persist) localStorage.setItem(storageKey, JSON.stringify(auth))
+  else sessionStorage.setItem(sessionStorageKey, JSON.stringify(auth))
   window.dispatchEvent(new Event('cesmas-auth-change'))
 }
 export function clearApiAuth(): void {
   localStorage.removeItem(storageKey)
+  sessionStorage.removeItem(sessionStorageKey)
   localStorage.removeItem('cesmas.academic-structure.v1')
   localStorage.removeItem('cesmas.tutor-assignments.v1')
   window.dispatchEvent(new Event('cesmas-academic-structure-change'))
@@ -81,11 +90,11 @@ export async function unsubscribeLoginAlerts(token: string): Promise<void> {
   if (!response.ok) throw await responseError(response)
 }
 
-export async function signIn(email: string, password: string): Promise<AuthResponse> {
+export async function signIn(email: string, password: string, rememberMe = false): Promise<AuthResponse> {
   const response = await fetchApi('/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, rememberMe }),
   })
   const result = await response.json().catch(() => null) as (AuthResponse & { message?: string | string[] }) | null
   if (!response.ok) {
@@ -94,7 +103,7 @@ export async function signIn(email: string, password: string): Promise<AuthRespo
   }
   if (!result?.accessToken || !result.refreshToken || !result.user) throw new Error('The server response did not include a valid administrator session.')
   const auth = result as AuthResponse
-  saveApiAuth(auth)
+  saveApiAuth(auth, rememberMe)
   return auth
 }
 export async function signOut(): Promise<void> {

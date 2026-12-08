@@ -25,6 +25,24 @@
   box-shadow: 0 22px 65px #20375b12;
 }
 
+.institution-login-card .institution-remember-me {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 14px;
+  color: #68758e;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.institution-login-card .institution-remember-me input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #4169e1;
+}
+
 .onboarding-heading {
   text-align: center;
 }
