@@ -18,10 +18,10 @@ export function clearApiAuth(): void {
   window.dispatchEvent(new Event('cesmas-auth-change'))
 }
 
-async function responseError(response: Response): Promise<Error> {
+async function responseError(response: Response, notFoundMessage?: string): Promise<Error> {
   const result = await response.json().catch(() => null) as ApiError | null
   const message = Array.isArray(result?.message) ? result.message.join(', ') : result?.message
-  return new Error(message ?? `Request failed (${response.status}).`)
+  return new Error(message ?? (response.status === 404 && notFoundMessage ? notFoundMessage : `Request failed (${response.status}).`))
 }
 
 async function authenticatedRequest(path: string, init: RequestInit = {}): Promise<Response> {
@@ -50,13 +50,13 @@ async function authenticatedRequest(path: string, init: RequestInit = {}): Promi
 
 export async function getApiProfile(): Promise<ApiProfile> {
   const response = await authenticatedRequest('/auth/profile')
-  if (!response.ok) throw await responseError(response)
+  if (!response.ok) throw await responseError(response, 'The connected backend is missing the profile endpoint. Deploy the latest CESMAS-BE before using Profile settings.')
   return await response.json() as ApiProfile
 }
 
 export async function updateApiProfile(input: Pick<ApiProfile, 'name' | 'loginEmailAlerts'>): Promise<ApiProfile> {
   const response = await authenticatedRequest('/auth/profile', { method: 'PATCH', body: JSON.stringify(input) })
-  if (!response.ok) throw await responseError(response)
+  if (!response.ok) throw await responseError(response, 'The connected backend is missing profile updates. Deploy the latest CESMAS-BE before saving these changes.')
   const profile = await response.json() as ApiProfile
   const auth = getApiAuth()
   if (auth) saveApiAuth({ ...auth, user: { ...auth.user, name: profile.name, email: profile.email, role: profile.role } })
@@ -70,8 +70,12 @@ export async function unsubscribeLoginAlerts(token: string): Promise<void> {
   if (!response.ok) throw await responseError(response)
 }
 
-export async function signIn(email: string, password: string): Promise<AuthResponse> {
-  const response = await fetch(`${apiBase}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) })
+export async function signIn(email: string, password: string, institutionSlug?: string): Promise<AuthResponse> {
+  const response = await fetch(`${apiBase}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, ...(institutionSlug?.trim() ? { institutionSlug: institutionSlug.trim() } : {}) }),
+  })
   const result = await response.json().catch(() => null) as (AuthResponse & { message?: string | string[] }) | null
   if (!response.ok) {
     const message = Array.isArray(result?.message) ? result.message.join(', ') : result?.message

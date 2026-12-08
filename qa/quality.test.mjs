@@ -173,6 +173,14 @@ test('all app routes render their expected page after direct navigation', async 
   assert.deepEqual(browserConsoleErrors, [], 'The browser console should not report errors while navigating')
 })
 
+test('profile settings opens as a full page rather than a dialog', async () => {
+  await visit('/settings/profile')
+  await waitFor('document.querySelector("h1")?.innerText.trim() === "Profile settings"', 'profile settings page')
+  assert.equal(await evaluate('document.querySelector("h1")?.innerText.trim()'), 'Profile settings')
+  assert.equal(await evaluate('document.querySelector(".profile-settings-page") !== null'), true)
+  assert.equal(await evaluate('document.querySelector(".modal-backdrop") === null'), true)
+})
+
 test('development role switcher changes dashboards, navigation, and direct route access', async () => {
   await visit('/')
   assert.equal(await evaluate('document.querySelector("h1")?.innerText.trim()'), 'Good morning, Adesuwa', 'institution administrator should retain the institution overview')
