@@ -173,6 +173,13 @@ test('all app routes render their expected page after direct navigation', async 
   assert.deepEqual(browserConsoleErrors, [], 'The browser console should not report errors while navigating')
 })
 
+test('institution sign-in only asks for administrator email and password', async () => {
+  await visit('/institution/login')
+  await waitFor('document.querySelector("h1")?.innerText.trim() === "Welcome back"', 'institution sign-in page')
+  assert.equal(await evaluate('Array.from(document.querySelectorAll("form label")).some((label) => /workspace url|institution slug/i.test(label.innerText))'), false)
+  assert.equal(await evaluate('document.querySelectorAll("form input[type=email], form input[type=password]").length'), 2)
+})
+
 test('profile settings opens as a full page rather than a dialog', async () => {
   await visit('/settings/profile')
   await waitFor('document.querySelector("h1")?.innerText.trim() === "Profile settings"', 'profile settings page')

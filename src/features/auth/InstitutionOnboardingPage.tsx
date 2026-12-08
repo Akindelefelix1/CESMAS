@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Building2, Eye, EyeOff, GraduationCap, MailCheck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { saveApiAuth, type AuthResponse } from './api-auth'
+import { fetchApi, saveApiAuth, type AuthResponse } from './api-auth'
 import './institution-onboarding.css'
 import '../admissions/applicant-access.css'
 
-const apiUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:3000/api/v1'
 
 type Fields = {
   institutionName: string
@@ -104,7 +103,7 @@ export function InstitutionOnboardingPage() {
     setBusy(true)
     try {
       const payload = { ...form, state: form.state === 'OTHER' ? otherState.trim() : form.state }
-      const response = await fetch(`${apiUrl}/auth/institutions`, {
+      const response = await fetchApi('/auth/institutions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -132,7 +131,7 @@ export function InstitutionOnboardingPage() {
 
     setBusy(true)
     try {
-      const response = await fetch(`${apiUrl}/auth/institutions/verify-email`, {
+      const response = await fetchApi('/auth/institutions/verify-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -160,7 +159,7 @@ export function InstitutionOnboardingPage() {
     setNotice('')
     setBusy(true)
     try {
-      const response = await fetch(`${apiUrl}/auth/institutions/resend-verification`, {
+      const response = await fetchApi('/auth/institutions/resend-verification', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contactEmail: form.contactEmail, ownerEmail: form.ownerEmail }),

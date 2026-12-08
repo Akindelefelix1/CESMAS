@@ -4,7 +4,7 @@ import { transactions } from '@/mocks/data'
 import type { Role } from '@/types'
 import { PageHeading } from '@/shared/PageHeading'
 import { getApplicantSession } from '@/features/admissions/applicant-auth'
-import { academicStructureStorageKey, getAcademicStructure } from '@/features/academics/academic-structure'
+import { academicStructureChangedEvent, academicStructureStorageKey, getAcademicStructure } from '@/features/academics/academic-structure'
 import './role-dashboard.css'
 import './role-structure-snapshot.css'
 import { getAssignedProgrammes } from '@/features/academics/tutor-assignments'
@@ -32,8 +32,10 @@ function useAcademicStructureSnapshot() {
   const [structure, setStructure] = useState(getAcademicStructure)
   useEffect(() => {
     const refresh = (event: StorageEvent) => { if (event.key === academicStructureStorageKey) setStructure(getAcademicStructure()) }
+    const changed = () => setStructure(getAcademicStructure())
     window.addEventListener('storage', refresh)
-    return () => window.removeEventListener('storage', refresh)
+    window.addEventListener(academicStructureChangedEvent, changed)
+    return () => { window.removeEventListener('storage', refresh); window.removeEventListener(academicStructureChangedEvent, changed) }
   }, [])
   return structure
 }

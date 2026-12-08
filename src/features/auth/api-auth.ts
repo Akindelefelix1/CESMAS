@@ -3,8 +3,16 @@ export type AuthResponse = { accessToken: string; refreshToken: string; user: Ap
 export type ApiProfile = { id: string; email: string; name: string; role: string; institutionName: string; loginEmailAlerts: boolean }
 type ApiError = { message?: string | string[] }
 
-const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:3000/api/v1'
+export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? (import.meta.env.DEV ? '/api/v1' : 'http://localhost:3000/api/v1')
 const storageKey = 'cesmas.auth.v1'
+
+export async function fetchApi(path: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${apiBaseUrl}${path}`, init)
+  } catch {
+    throw new Error(`Cannot reach the CESMAS API at ${apiBaseUrl}. Start CESMAS-BE with "npm run start:dev" and try again.`)
+  }
+}
 
 export function getApiAuth(): AuthResponse | null {
   try { const raw = localStorage.getItem(storageKey); return raw ? JSON.parse(raw) as AuthResponse : null } catch { return null }
@@ -15,6 +23,9 @@ export function saveApiAuth(auth: AuthResponse): void {
 }
 export function clearApiAuth(): void {
   localStorage.removeItem(storageKey)
+  localStorage.removeItem('cesmas.academic-structure.v1')
+  localStorage.removeItem('cesmas.tutor-assignments.v1')
+  window.dispatchEvent(new Event('cesmas-academic-structure-change'))
   window.dispatchEvent(new Event('cesmas-auth-change'))
 }
 
@@ -24,16 +35,16 @@ async function responseError(response: Response, notFoundMessage?: string): Prom
   return new Error(message ?? (response.status === 404 && notFoundMessage ? notFoundMessage : `Request failed (${response.status}).`))
 }
 
-async function authenticatedRequest(path: string, init: RequestInit = {}): Promise<Response> {
+export async function authenticatedRequest(path: string, init: RequestInit = {}): Promise<Response> {
   let auth = getApiAuth()
-  if (!auth) throw new Error('Sign in to your institution account to manage profile settings.')
-  const send = (token: string) => fetch(`${apiBase}${path}`, {
+  if (!auth) throw new Error('Sign in to your institution account to continue.')
+  const send = (token: string) => fetchApi(path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init.headers, Authorization: `Bearer ${token}` },
   })
   let response = await send(auth.accessToken)
   if (response.status === 401 && auth.refreshToken) {
-    const refreshResponse = await fetch(`${apiBase}/auth/refresh`, {
+    const refreshResponse = await fetchApi('/auth/refresh', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: auth.refreshToken }),
     })
     if (refreshResponse.ok) {
@@ -42,7 +53,7 @@ async function authenticatedRequest(path: string, init: RequestInit = {}): Promi
       response = await send(auth.accessToken)
     } else {
       clearApiAuth()
-      throw new Error('Your session expired. Sign in again to manage profile settings.')
+      throw new Error('Your session expired. Sign in again to continue.')
     }
   }
   return response
@@ -64,17 +75,17 @@ export async function updateApiProfile(input: Pick<ApiProfile, 'name' | 'loginEm
 }
 
 export async function unsubscribeLoginAlerts(token: string): Promise<void> {
-  const response = await fetch(`${apiBase}/auth/login-alerts/unsubscribe`, {
+  const response = await fetchApi('/auth/login-alerts/unsubscribe', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
   })
   if (!response.ok) throw await responseError(response)
 }
 
-export async function signIn(email: string, password: string, institutionSlug?: string): Promise<AuthResponse> {
-  const response = await fetch(`${apiBase}/auth/login`, {
+export async function signIn(email: string, password: string): Promise<AuthResponse> {
+  const response = await fetchApi('/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, ...(institutionSlug?.trim() ? { institutionSlug: institutionSlug.trim() } : {}) }),
+    body: JSON.stringify({ email, password }),
   })
   const result = await response.json().catch(() => null) as (AuthResponse & { message?: string | string[] }) | null
   if (!response.ok) {
@@ -88,6 +99,6 @@ export async function signIn(email: string, password: string, institutionSlug?: 
 }
 export async function signOut(): Promise<void> {
   const auth = getApiAuth()
-  if (auth) await fetch(`${apiBase}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${auth.accessToken}` } }).catch(() => undefined)
+  if (auth) await fetchApi('/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${auth.accessToken}` } }).catch(() => undefined)
   clearApiAuth()
 }

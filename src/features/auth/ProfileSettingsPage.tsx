@@ -66,7 +66,7 @@ export function ProfileSettingsPage() {
 
   return <div className="page profile-settings-page">
     <div className="profile-settings-topline"><Link className="profile-settings-back" to="/"><ArrowLeft size={15}/> Dashboard</Link><span>ACCOUNT · PROFILE SETTINGS</span></div>
-    <header className="profile-page-heading"><div><span className="profile-settings-eyebrow">ACCOUNT MANAGEMENT</span><h1>Profile settings</h1><p>Keep your administrator details and sign-in notifications up to date.</p></div><button className="button secondary" type="button" onClick={() => navigate(-1)}><ArrowLeft size={14}/> Back</button></header>
+    <header className="profile-page-heading"><div><span className="profile-settings-eyebrow">ACCOUNT MANAGEMENT</span><h1>Profile settings</h1><p>Keep your administrator details and sign-in notifications up to date.</p></div></header>
 
     {error && <div className="profile-page-alert error" role="alert"><ShieldCheck size={17}/><span>{error}</span>{!loading && <button type="button" onClick={() => void loadProfile()} aria-label="Retry loading profile"><RefreshCw size={15}/> Retry</button>}</div>}
     {notice && <div className="profile-page-alert success" role="status"><Check size={17}/>{notice}</div>}
