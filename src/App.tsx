@@ -32,7 +32,9 @@ const ApplicationDetailPage = lazy(() => import('./features/admissions/Applicati
 const ApplicantOwnApplicationPage = lazy(() => import('./features/admissions/ApplicationDetailPage').then((module) => ({ default: module.ApplicantOwnApplicationPage })));
 const PublicApplicationPage = lazy(() => import('./features/admissions/ApplicantAccessPages').then((module) => ({ default: module.PublicApplicationPage })));
 const PublicPaymentResultPage = lazy(() => import('./features/admissions/ApplicantAccessPages').then((module) => ({ default: module.PublicPaymentResultPage })));
-const ApplicantLoginPage = lazy(() => import('./features/admissions/ApplicantAccessPages').then((module) => ({ default: module.ApplicantLoginPage })));
+const ApplicantLoginPage = lazy(() => import('./features/admissions/ApplicantAccountPages').then((module) => ({ default: module.ApplicantLoginPage })));
+const ApplicantRegisterPage = lazy(() => import('./features/admissions/ApplicantAccountPages').then((module) => ({ default: module.ApplicantRegisterPage })));
+const ApplicantPortalPage = lazy(() => import('./features/admissions/ApplicantAccountPages').then((module) => ({ default: module.ApplicantPortalPage })));
 const InstitutionOnboardingPage = lazy(() => import('./features/auth/InstitutionOnboardingPage').then((module) => ({ default: module.InstitutionOnboardingPage })));
 const InstitutionLoginPage = lazy(() => import('./features/auth/InstitutionLoginPage').then((module) => ({ default: module.InstitutionLoginPage })));
 const InstitutionInvitationAcceptPage = lazy(() => import('./features/auth/InstitutionInvitationAcceptPage'));
@@ -89,6 +91,8 @@ function App(){
   if(location.pathname==='/apply/payment-result')return <Suspense fallback={<LoadingState label="Loading payment status..."/>}><PublicPaymentResultPage/></Suspense>;
   if(location.pathname.startsWith('/apply/'))return <Suspense fallback={<LoadingState label="Loading application form..."/>}><Routes><Route path="/apply/:slug" element={<PublicApplicationPage/>}/></Routes></Suspense>;
   if(location.pathname==='/applicant/login')return <Suspense fallback={<LoadingState label="Loading applicant sign in..."/>}><ApplicantLoginPage/></Suspense>;
+  if(location.pathname==='/applicant/register')return <Suspense fallback={<LoadingState label="Loading applicant registration..."/>}><ApplicantRegisterPage/></Suspense>;
+  if(location.pathname==='/applicant/portal'||location.pathname==='/my-application')return <Suspense fallback={<LoadingState label="Loading your applications..."/>}><ApplicantPortalPage/></Suspense>;
   if(location.pathname==='/institution/onboarding')return <Suspense fallback={<LoadingState label="Loading institution onboarding..."/>}><InstitutionOnboardingPage/></Suspense>;
   if(location.pathname==='/institution/login')return <Suspense fallback={<LoadingState label="Loading institution sign in..."/>}><InstitutionLoginPage onLogin={onInstitutionLogin}/></Suspense>;
   if(location.pathname==='/institution/invitation/accept')return <Suspense fallback={<LoadingState label="Loading institution invitation..."/>}><InstitutionInvitationAcceptPage/></Suspense>;

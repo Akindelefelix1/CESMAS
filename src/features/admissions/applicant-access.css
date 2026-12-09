@@ -27,6 +27,30 @@
 .public-form-card form,.applicant-login-card form{display:grid;gap:12px}
 .public-form-card label,.applicant-login-card label{display:flex;flex-direction:column;gap:6px;color:#4d586e;font-size:9px;font-weight:600;min-width:0}
 .public-form-card label .public-field-optional{color:#858da0;font-size:8px;font-weight:400}
+.applicant-password-hint{color:#7b869b;font-size:8px;font-weight:400}
+.applicant-verification-notice{padding:8px 10px;border:1px solid #cce8dc;border-radius:6px;background:#f1fbf6;color:#24764e;font-size:9px}
+.applicant-account-card{max-width:440px}
+.applicant-account-switch{margin:4px 0 0;color:#778196;text-align:center;font-size:9px}
+.applicant-account-switch a,.applicant-verified-account a{color:#4169e1;font-weight:600;text-decoration:none}
+.applicant-back-action{margin:3px auto 0;padding:5px;background:transparent;border:0;color:#536bb8;font-size:9px}
+.applicant-verified-account{display:flex;flex-direction:column;gap:4px;margin:-4px 0 15px;padding:10px 12px;border:1px solid #dce6ff;border-radius:7px;background:#f5f8ff;color:#2e3b55;font-size:9px}
+.applicant-verified-account span{color:#71809d;font-size:8px}
+.applicant-verified-account a{font-size:8px;width:fit-content}
+.applicant-portal-content{align-items:start;padding:35px 0}
+.applicant-portal-card{width:min(800px,100%);padding:24px;border:1px solid #e6eaf2;border-radius:12px;background:#fff;box-shadow:0 12px 35px #2436570d}
+.applicant-portal-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:17px;border-bottom:1px solid #e8ebf2}
+.applicant-portal-heading h1{margin:7px 0 4px;color:#202a3d;font:700 20px Manrope,sans-serif}
+.applicant-portal-heading p{margin:0;color:#778196;font-size:9px}
+.applicant-portal-heading>div:last-child{display:flex;gap:7px}
+.applicant-portal-empty{padding:28px;text-align:center;color:#778196;font-size:10px}
+.applicant-application-list{display:grid}
+.applicant-application-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:16px 4px;border-bottom:1px solid #edf0f5}
+.applicant-application-row>div{display:flex;flex-direction:column;gap:5px}
+.applicant-application-row>div:last-child{align-items:flex-end}
+.applicant-application-row b{color:#27344c;font-size:11px}
+.applicant-application-row span,.applicant-application-row small{color:#778196;font-size:8px}
+.applicant-application-row .badge{font-size:8px}
+@media(max-width:560px){.applicant-portal-content{padding:15px 0}.applicant-portal-card{padding:16px 13px}.applicant-portal-heading{flex-direction:column}.applicant-portal-heading>div:last-child{width:100%}.applicant-portal-heading .button{flex:1;justify-content:center}.applicant-application-row{align-items:flex-start;flex-direction:column}.applicant-application-row>div:last-child{align-items:flex-start}}
 .public-form-card input,.public-form-card select,.applicant-login-card input{width:100%;height:36px;min-width:0;padding:0 10px;border:1px solid #dfe4ed;border-radius:6px;background:#fff;color:#263248;font-size:10px}
 .public-form-card input:focus,.public-form-card select:focus,.applicant-login-card input:focus{border-color:#7e96ed;outline:3px solid #e7edff}
 .public-form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}

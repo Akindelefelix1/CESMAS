@@ -1,0 +1,78 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowRight, GraduationCap, LogOut, RefreshCw } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { getApplicantAuth, loadApplicantApplications, loginApplicantAccount, registerApplicantAccount, resendApplicantAccountVerification, signOutApplicant, verifyApplicantAccount } from './applicant-account-api'
+import { startAdmissionPayment, type AdmissionApplication } from './admissions-api'
+import './applicant-access.css'
+
+function ApplicantLayout({ children, eyebrow = 'APPLICANT PORTAL' }: { children: React.ReactNode; eyebrow?: string }) {
+  return <main className="public-access"><header className="public-access-header"><Link className="public-access-brand" to="/applicant/portal"><span><GraduationCap size={19}/></span><b>cephas <small>HIGHERED</small></b></Link><span>{eyebrow}</span></header><div className="public-access-content applicant-portal-content">{children}</div><footer className="public-access-footer">CESMAS · Applicant services</footer></main>
+}
+
+export function ApplicantAccountSetup({ onAuthenticated, initialName = '', initialEmail = '', embedded = false, afterLogin = '/applicant/portal' }: { onAuthenticated: (session: NonNullable<ReturnType<typeof getApplicantAuth>>) => void; initialName?: string; initialEmail?: string; embedded?: boolean; afterLogin?: string }) {
+  const [name, setName] = useState(initialName)
+  const [email, setEmail] = useState(initialEmail)
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [verificationPending, setVerificationPending] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const register = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('')
+    try { await registerApplicantAccount(name.trim(), email.trim(), password); setVerificationPending(true) }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create applicant account.') }
+    finally { setBusy(false) }
+  }
+  const verify = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('')
+    try { const session = await verifyApplicantAccount(email.trim(), code.trim()); onAuthenticated(session) }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not verify applicant account.') }
+    finally { setBusy(false) }
+  }
+  const resend = async () => { setBusy(true); setError(''); setNotice(''); try { await resendApplicantAccountVerification(email.trim()); setNotice('A new verification code was sent.') } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not resend the verification code.') } finally { setBusy(false) } }
+  return <div className={embedded ? 'applicant-account-setup' : 'public-form-card applicant-account-card'}><div className="public-form-heading"><span className="public-form-icon"><GraduationCap size={17}/></span><div><h2>{verificationPending ? 'Verify your email' : 'Create your applicant account'}</h2><p>{verificationPending ? `Enter the six-digit code sent to ${email}.` : 'Create and verify your account before submitting your application.'}</p></div></div>{verificationPending ? <form onSubmit={verify} noValidate><label>Email address<input type="email" required value={email} readOnly/></label><label>Verification code<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code"/></label>{error && <div className="public-form-error" role="alert">{error}</div>}{notice && <div className="applicant-verification-notice" role="status">{notice}</div>}<button className="button primary public-submit" type="submit" disabled={busy || code.length !== 6}>{busy ? 'Verifying account…' : 'Verify and continue'} <ArrowRight size={15}/></button><button className="text-link applicant-back-action" type="button" disabled={busy} onClick={() => void resend()}>Resend verification code</button><button className="text-link applicant-back-action" type="button" disabled={busy} onClick={() => { setVerificationPending(false); setCode(''); setError(''); setNotice('') }}>Use a different email address</button></form> : <form onSubmit={register} noValidate><label>Full name<input autoComplete="name" required minLength={3} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Adaobi Okeke"/></label><label>Email address<input autoComplete="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label><label>Password<input autoComplete="new-password" type="password" minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 12 characters"/><small className="applicant-password-hint">Use at least 12 characters. Your password is stored securely.</small></label>{error && <div className="public-form-error" role="alert">{error}</div>}<button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Creating account…' : 'Create account'} <ArrowRight size={15}/></button><p className="applicant-account-switch">Already have an account? <Link to={`/applicant/login?returnTo=${encodeURIComponent(afterLogin)}`}>Sign in</Link></p></form>}</div>
+}
+
+export function ApplicantLoginPage() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setBusy(true); setError('')
+    try { await loginApplicantAccount(email.trim(), password); const returnTo = searchParams.get('returnTo'); navigate(returnTo?.startsWith('/apply/') && !returnTo.startsWith('//') ? returnTo : '/applicant/portal', { replace: true }) }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not sign in.') }
+    finally { setBusy(false) }
+  }
+  return <ApplicantLayout><section className="applicant-login-card"><span className="public-form-icon"><GraduationCap size={18}/></span><span className="public-eyebrow">APPLICANT ACCOUNT</span><h1>Sign in to track progress</h1><p>Use your verified email address and password to view your applications.</p><form onSubmit={submit} noValidate><label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/></label>{error && <div className="public-form-error" role="alert">{error}</div>}<button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15}/></button></form><p className="applicant-account-switch">New applicant? <Link to="/applicant/register">Create an account</Link></p></section></ApplicantLayout>
+}
+
+export function ApplicantRegisterPage() {
+  const navigate = useNavigate()
+  return <ApplicantLayout><ApplicantAccountSetup onAuthenticated={() => navigate('/applicant/portal', { replace: true })}/></ApplicantLayout>
+}
+
+export function ApplicantPortalPage() {
+  const [applications, setApplications] = useState<AdmissionApplication[]>([])
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+  const [payingId, setPayingId] = useState('')
+  const [signedIn, setSignedIn] = useState(Boolean(getApplicantAuth()))
+  const navigate = useNavigate()
+  const refresh = () => { setBusy(true); setError(''); void loadApplicantApplications().then(setApplications).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not load applications.')).finally(() => setBusy(false)) }
+  useEffect(() => { if (signedIn) refresh() }, [signedIn])
+  useEffect(() => { const syncSession = () => setSignedIn(Boolean(getApplicantAuth())); window.addEventListener('cesmas-applicant-auth-change', syncSession); return () => window.removeEventListener('cesmas-applicant-auth-change', syncSession) }, [])
+  const logout = async () => { await signOutApplicant(); setSignedIn(false); setApplications([]); navigate('/applicant/login', { replace: true }) }
+  const payApplication = async (application: AdmissionApplication) => {
+    setPayingId(application.id); setError('')
+    try { const checkout = await startAdmissionPayment(application.id, application.email); window.location.assign(checkout.checkoutUrl) }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not start application fee payment.') }
+    finally { setPayingId('') }
+  }
+  if (!signedIn) return <ApplicantLayout><section className="public-message-card"><h1>Sign in to view your applications</h1><p>Your application progress is private to your verified applicant account.</p><Link className="button primary" to="/applicant/login">Applicant sign in <ArrowRight size={15}/></Link></section></ApplicantLayout>
+  const session = getApplicantAuth()
+  return <ApplicantLayout><section className="applicant-portal-card"><header className="applicant-portal-heading"><div><span className="public-eyebrow">APPLICANT PORTAL</span><h1>Your applications</h1><p>{session?.user.name} · {session?.user.email}</p></div><div><button className="button secondary small" onClick={refresh} disabled={busy}><RefreshCw size={14}/> Refresh</button><button className="button secondary small" onClick={() => void logout()}><LogOut size={14}/> Sign out</button></div></header>{error && <div className="public-form-error" role="alert">{error}<button className="text-link" onClick={refresh}>Retry</button></div>}{busy ? <p className="applicant-portal-empty" role="status">Loading your applications…</p> : applications.length ? <div className="applicant-application-list">{applications.map((application) => <article className="applicant-application-row" key={application.id}><div><b>{application.cycleTitle}</b><span>{application.programme} · {application.academicSession}</span><small>Reference {application.id} · Submitted {application.submitted}</small></div><div><strong className={`badge ${application.status === 'Accepted' || application.status === 'Offer issued' ? 'success' : application.status === 'Under review' || application.status === 'Payment required' ? 'pending' : 'neutral'}`}>{application.status}</strong><small>{application.feeStatus === 'Pending' ? `Fee due: ${application.currency} ${application.feeAmount.toLocaleString('en-NG')}` : application.feeStatus === 'Paid' ? 'Fee paid' : 'No application fee'}</small>{application.feeStatus === 'Pending' && <button className="button primary small" disabled={payingId === application.id} onClick={() => void payApplication(application)}>{payingId === application.id ? 'Opening checkout…' : 'Pay fee'} <ArrowRight size={13}/></button>}</div></article>)}</div> : <div className="applicant-portal-empty">No applications are linked to this account yet. Start from an admission link shared by your institution.</div>}</section></ApplicantLayout>
+}

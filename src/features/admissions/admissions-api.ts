@@ -1,4 +1,5 @@
 import { authenticatedRequest, fetchApi } from '@/features/auth/api-auth'
+import { applicantRequest } from './applicant-account-api'
 import type { Applicant } from '@/mocks/data'
 import type { ApplicationCycle, StudyMode } from './applicant-auth'
 
@@ -67,8 +68,8 @@ export async function submitAdmissionApplication(input: {
   qualification: string
 }): Promise<AdmissionApplication> {
   const { slug, ...body } = input
-  return read(await fetchApi(`/admissions/public/cycles/${encodeURIComponent(slug)}/applications`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  return read(await applicantRequest(`/admissions/public/cycles/${encodeURIComponent(slug)}/applications`, {
+    method: 'POST', body: JSON.stringify(body),
   }), 'Could not submit your application')
 }
 
