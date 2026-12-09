@@ -1,0 +1,72 @@
+import { authenticatedRequest, fetchApi } from '@/features/auth/api-auth'
+import type { Applicant } from '@/mocks/data'
+import type { ApplicationCycle, StudyMode } from './applicant-auth'
+
+export type AdmissionApplication = Applicant & {
+  email: string
+  phone: string
+  previousSchool: string
+  qualification: string
+  cycleId: string
+  cycleTitle: string
+  academicSession: string
+  feeStatus: 'Not required' | 'Pending' | 'Paid'
+  feeAmount: number
+  currency: string
+}
+
+export type AdmissionDashboard = {
+  cycles: ApplicationCycle[]
+  applications: AdmissionApplication[]
+  programmes: string[]
+}
+export type PublicAdmissionCycle = ApplicationCycle & { isOpen: boolean; institutionName: string }
+
+type ApiError = { message?: string | string[] }
+
+async function read<T>(response: Response, fallback: string): Promise<T> {
+  const data = await response.json().catch(() => null) as (T & ApiError) | null
+  if (!response.ok) throw new Error(Array.isArray(data?.message) ? data.message.join(', ') : data?.message ?? `${fallback} (${response.status}).`)
+  if (data === null) throw new Error(`${fallback}: the server returned an empty response.`)
+  return data
+}
+
+export async function loadAdmissionDashboard(): Promise<AdmissionDashboard> {
+  return read(await authenticatedRequest('/admissions'), 'Could not load admissions')
+}
+
+export async function createAdmissionCycle(input: Omit<ApplicationCycle, 'id' | 'slug' | 'status'>): Promise<ApplicationCycle> {
+  return read(await authenticatedRequest('/admissions/cycles', { method: 'POST', body: JSON.stringify(input) }), 'Could not create the application link')
+}
+
+export async function updateAdmissionCycle(id: string, status: ApplicationCycle['status']): Promise<ApplicationCycle> {
+  return read(await authenticatedRequest(`/admissions/cycles/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }), 'Could not update the application link')
+}
+
+export async function updateAdmissionApplication(id: string, status: Applicant['status']): Promise<AdmissionApplication> {
+  return read(await authenticatedRequest(`/admissions/applications/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }), 'Could not update the application')
+}
+
+export async function loadAdmissionApplication(id: string): Promise<AdmissionApplication> {
+  return read(await authenticatedRequest(`/admissions/applications/${encodeURIComponent(id)}`), 'Could not load the application')
+}
+
+export async function getPublicAdmissionCycle(slug: string): Promise<PublicAdmissionCycle> {
+  return read(await fetchApi(`/admissions/public/cycles/${encodeURIComponent(slug)}`), 'Could not load this application link')
+}
+
+export async function submitAdmissionApplication(input: {
+  slug: string
+  name: string
+  email: string
+  phone: string
+  programme: string
+  studyMode: StudyMode
+  previousSchool: string
+  qualification: string
+}): Promise<AdmissionApplication> {
+  const { slug, ...body } = input
+  return read(await fetchApi(`/admissions/public/cycles/${encodeURIComponent(slug)}/applications`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }), 'Could not submit your application')
+}

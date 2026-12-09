@@ -1,16 +1,20 @@
 # Cephas HigherEd (CESMAS)
 
-Frontend-only foundation for a configurable higher education management platform. This phase uses local mock datasets and simulated interactions; no authentication, payment processing, or external data services are connected.
+CESMAS is a higher education management platform with a React frontend and a NestJS API in the sibling `CESMAS-BE` repository. Institution authentication, profile settings, role permissions, institution invitations, academic structure, and teaching staff schedules use the API. Other product areas still contain local demonstration data and simulated interactions; they are not yet backed by production services.
+
+## Run locally
 
 
 audit every recent implementation for any gap, error or  inconsistency and fix  them neatly end to end to be production ready
 
-## Run locally
+Start the backend first by following the setup instructions in `CESMAS-BE/README.md`. Then run the frontend:
 
 ```sh
 npm install
 npm run dev
 ```
+
+In development, Vite forwards `/api` requests to `http://127.0.0.1:3000`. Set `VITE_API_BASE_URL` when the API runs elsewhere. Production builds use the configured `VITE_API_BASE_URL`; `render.yaml` points it at the CESMAS Render API.
 
 ## Production build
 
@@ -19,7 +23,7 @@ npm run build
 npm run preview
 ```
 
-Vite writes the static site to `dist/`. The included `render.yaml` configures the Render Static Site build, publish directory, and rewrite to `/index.html` so React Router routes work on refresh.
+Vite writes the static site to `dist/`. The included `render.yaml` configures the Render Static Site build, publish directory, API base URL, and rewrite to `/index.html` so React Router routes work on refresh.
 
 ## Quality checks
 
@@ -30,25 +34,24 @@ npm run build
 npm test
 ```
 
-`npm test` runs headless browser checks for every app route, core create/payment/admin flows, uncaught browser errors, and 390px, 768px, and desktop layouts. Install Chrome or Edge locally, or set `CHROME_PATH` to its executable. `npm run qa` runs all checks in sequence; GitHub Actions runs this suite on pushes to `main` and pull requests.
+`npm test` runs headless browser checks for app routes, core create/payment/admin flows, uncaught browser errors, and 390px, 768px, and desktop layouts. Install Chrome or Edge locally, or set `CHROME_PATH` to its executable. `npm run qa` runs these checks in sequence; GitHub Actions runs the suite on pushes to `main` and pull requests.
 
 ## Current implementation
 
 - React, TypeScript, Vite, Tailwind CSS, React Router and TanStack Query providers.
-- Responsive shell with institution workspace, navigation, profile menu, role preview, notifications and theme toggle.
-- Institutional dashboard with enrolment chart, activity, attention queue and recent payments.
-- Admissions queue with search, filtering and local decision status updates.
-- Student directory with text search, status filter, local create flow and mock records.
-- Finance overview and route-specific module workspaces for remaining navigation.
-- Administration and analytics workspaces with user/role controls, settings, audit log, report generation and CSV export.
+- Responsive institution workspace with role-based navigation, profile settings, notifications and theme toggle.
+- Institution onboarding, sign-in, remember-me sessions, invitation acceptance and login alert preferences wired to the API.
+- Institution role permissions, member management, academic structure, teaching staff and fixed lecture schedules wired to the API.
+- Admission link management, public application submission, applicant directory, application status decisions and application detail wired to the API.
+- Institutional dashboard, student, finance and remaining module workspaces still use local demonstration data unless stated above.
 
-The role preview is a development aid and does not enforce access control. Data resets when the page reloads. Module workspaces marked as coming soon are intentionally present so navigation never leads to a dead route.
+The API enforces permissions for protected operations. The frontend uses the current account policy to show navigation and controls; hiding a control is not a substitute for server-side authorization. The project is still in active development and demonstration-only modules must be connected to persistent backend services before being used for institutional records.
 
 ## Source layout
 
 - `src/features/` — domain pages grouped by product area.
 - `src/shared/` — reusable application components, including `shared/ui/` primitives.
-- `src/mocks/` — sample records and module definitions used by the frontend demo.
+- `src/mocks/` — sample records and module definitions used by frontend demo areas.
 - `src/lib/` — shared helpers such as `cn()` for composing Tailwind classes.
 - `src/types.ts` — shared application types.
 - `src/App.tsx` — application shell and route composition; `src/main.tsx` mounts providers and the router.
