@@ -17,7 +17,7 @@ const rolePaths: Partial<Record<Role, string[]>> = {
   'QA Officer': ['/', '/calendar', '/quality', '/academics', '/results', '/reports', '/communication'],
   Applicant: ['/', '/calendar', '/my-application'],
   Student: ['/', '/calendar', '/my-application', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/grading', '/results', '/deferments', '/counselling', '/communication'],
-  'Parent / Sponsor': ['/', '/calendar', '/finance', '/results', '/communication'],
+  'Parent / Sponsor': ['/', '/calendar', '/results', '/communication'],
   Alumnus: ['/', '/calendar', '/results', '/library', '/communication'],
 }
 
