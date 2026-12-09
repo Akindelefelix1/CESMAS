@@ -37,12 +37,12 @@ export default function GradingPage({ role, actorName = role }: { role: Role; ac
 
   const refresh = async () => {
     setError('')
-    try { const result = await loadGradingDashboard(); setData(result); setApprovalPolicy(result.approvalPolicy); setAcademicSession((current) => result.sessions.includes(current) ? current : result.sessions[0] ?? academicSessions[0] ?? '2026/2027') }
+    try { const result = await loadGradingDashboard(); setData(result); setApprovalPolicy(result.approvalPolicy); setAcademicSession((current) => result.sessions.includes(current) ? current : result.currentSession) }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not load grading system.') }
     finally { setLoading(false) }
   }
   useEffect(() => { void refresh() }, [])
-  const reset = () => { setEditingId(undefined); setName(''); setAcademicSession(sessions[0] ?? academicSessions[0] ?? '2026/2027'); setProgramme('All programmes'); setCriteria(makeCriteria()) }
+  const reset = () => { setEditingId(undefined); setName(''); setAcademicSession(data?.currentSession ?? sessions[0] ?? academicSessions[0] ?? '2026/2027'); setProgramme('All programmes'); setCriteria(makeCriteria()) }
   const edit = (scheme: GradingScheme) => { setEditingId(scheme.id); setName(scheme.name); setAcademicSession(scheme.academicSession); setProgramme(scheme.programme); setCriteria(scheme.criteria.map((item) => ({ ...item }))); document.getElementById('grading-editor')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }
   const saveScheme = async (event: React.FormEvent) => {
     event.preventDefault(); if (!canManage || busy) return
