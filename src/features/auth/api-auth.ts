@@ -13,6 +13,7 @@ function requestCacheKey(userId: string, path: string) { return `${userId}:${pat
 
 function cacheDuration(path: string): number {
   const pathname = path.split('?')[0] ?? path
+  if (pathname.startsWith('/announcements')) return 10_000
   if (pathname.includes('/search') || pathname.includes('/pending-count')) return 10_000
   if (pathname.endsWith('/academic-structure') || pathname.endsWith('/institution-roles')) return 5 * 60_000
   if (pathname.includes('/role-permissions') || pathname.includes('/access-policy')) return 60_000

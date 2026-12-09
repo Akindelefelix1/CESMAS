@@ -9,7 +9,7 @@ type SearchResult = { id: string; title: string; description: string; path: stri
 type Props = { allowedPaths: Set<string> | null; onNavigate: (path: string) => void }
 
 const specialPages: SearchResult[] = [
-  { id: 'page-communication', title: 'Communication', description: 'Announcements and institution messages', path: '/communication', category: 'Page' },
+  { id: 'page-communication', title: 'Announcements', description: 'Institution notices and delivery history', path: '/communication', category: 'Page' },
   { id: 'page-ai', title: 'AI assistants', description: 'Institution AI tools', path: '/ai', category: 'Page' },
 ]
 const noRecords: SearchResult[] = []

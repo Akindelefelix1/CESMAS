@@ -9,7 +9,7 @@ export const systemModules = [
   { path: '/office-hours', label: 'Office hours', group: 'Student services' }, { path: '/finance', label: 'Finance', group: 'Institution' },
   { path: '/library', label: 'E-Library', group: 'Institution' }, { path: '/hr', label: 'Human Resources', group: 'Institution' },
   { path: '/research', label: 'Research', group: 'Institution' }, { path: '/quality', label: 'Quality & accreditation', group: 'Institution' },
-  { path: '/communication', label: 'Communication', group: 'Institution' }, { path: '/reports', label: 'Reports & analytics', group: 'Institution' },
+  { path: '/communication', label: 'Announcements', group: 'Institution' }, { path: '/reports', label: 'Reports & analytics', group: 'Institution' },
   { path: '/administration', label: 'Administration', group: 'Platform' }, { path: '/ai', label: 'AI assistants', group: 'Platform' },
 ] as const
 
