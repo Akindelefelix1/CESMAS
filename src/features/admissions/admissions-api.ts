@@ -42,6 +42,12 @@ export async function loadAdmissionReviewCount(): Promise<number> {
   return result.count
 }
 
+export async function searchAdmissionApplications(query: string): Promise<AdmissionApplication[]> {
+  const params = new URLSearchParams({ q: query.trim() })
+  const result = await read<{ applications: AdmissionApplication[] }>(await authenticatedRequest(`/admissions/search?${params}`), 'Could not search applications')
+  return result.applications
+}
+
 export async function createAdmissionCycle(input: Omit<ApplicationCycle, 'id' | 'slug' | 'status'>): Promise<ApplicationCycle> {
   return read(await authenticatedRequest('/admissions/cycles', { method: 'POST', body: JSON.stringify(input) }), 'Could not create the application link')
 }

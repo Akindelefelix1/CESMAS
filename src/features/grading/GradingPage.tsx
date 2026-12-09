@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, BookOpen, Check, Edit2, Plus, Power, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Role } from '@/types'
-import { academicSessions } from '@/features/registration/registration-store'
 import { type GradingCategory, type GradingCriterion, type GradingScheme } from './grading-store'
 import { deleteGradingScheme, loadGradingDashboard, saveApprovalPolicy as persistApprovalPolicy, saveGradingScheme, setGradingSchemeActive, type GradingDashboard } from './grading-api'
 import './grading.css'
@@ -36,13 +35,13 @@ export default function GradingPage({ role, actorName = role }: { role: Role; ac
   const totalWeight = useMemo(() => criteria.reduce((sum, item) => sum + (Number(item.weight) || 0), 0), [criteria])
 
   const refresh = async () => {
-    setError('')
-    try { const result = await loadGradingDashboard(); setData(result); setApprovalPolicy(result.approvalPolicy); setAcademicSession((current) => result.sessions.includes(current) ? current : result.currentSession) }
+    try { const result = await loadGradingDashboard(); setError(''); setData(result); setApprovalPolicy(result.approvalPolicy); setAcademicSession((current) => result.sessions.includes(current) ? current : result.currentSession) }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not load grading system.') }
     finally { setLoading(false) }
   }
+  // oxlint-disable-next-line react/set-state-in-effect -- The API response initializes the scheme editor and permissions.
   useEffect(() => { void refresh() }, [])
-  const reset = () => { setEditingId(undefined); setName(''); setAcademicSession(data?.currentSession ?? sessions[0] ?? academicSessions[0] ?? '2026/2027'); setProgramme('All programmes'); setCriteria(makeCriteria()) }
+  const reset = () => { setEditingId(undefined); setName(''); setAcademicSession(data?.currentSession ?? sessions[0] ?? ''); setProgramme('All programmes'); setCriteria(makeCriteria()) }
   const edit = (scheme: GradingScheme) => { setEditingId(scheme.id); setName(scheme.name); setAcademicSession(scheme.academicSession); setProgramme(scheme.programme); setCriteria(scheme.criteria.map((item) => ({ ...item }))); document.getElementById('grading-editor')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }
   const saveScheme = async (event: React.FormEvent) => {
     event.preventDefault(); if (!canManage || busy) return

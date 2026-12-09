@@ -6,6 +6,36 @@ type ApiError = { message?: string | string[] }
 export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? (import.meta.env.DEV ? '/api/v1' : 'http://localhost:3000/api/v1')
 const storageKey = 'cesmas.auth.v1'
 const sessionStorageKey = 'cesmas.auth.session.v1'
+const responseCache = new Map<string, { response: Response; expiresAt: number; pathname: string }>()
+const maxCachedResponses = 160
+
+function requestCacheKey(userId: string, path: string) { return `${userId}:${path}` }
+
+function cacheDuration(path: string): number {
+  const pathname = path.split('?')[0] ?? path
+  if (pathname.includes('/search') || pathname.includes('/pending-count')) return 10_000
+  if (pathname.endsWith('/academic-structure') || pathname.endsWith('/institution-roles')) return 5 * 60_000
+  if (pathname.includes('/role-permissions') || pathname.includes('/access-policy')) return 60_000
+  return 60_000
+}
+
+function invalidateResponseCache(path: string) {
+  const segments = path.split('?')[0]?.split('/').filter(Boolean) ?? []
+  if (!segments.length) { responseCache.clear(); return }
+  const resourcePrefix = `/${segments[0]}`
+  const invalidatedPrefixes = new Set([resourcePrefix])
+  if (resourcePrefix === '/admissions') invalidatedPrefixes.add('/students')
+  if (resourcePrefix === '/registration') invalidatedPrefixes.add('/grading')
+  if (resourcePrefix === '/auth') {
+    invalidatedPrefixes.add('/admissions')
+    invalidatedPrefixes.add('/students')
+    invalidatedPrefixes.add('/registration')
+    invalidatedPrefixes.add('/grading')
+  }
+  for (const [key, entry] of responseCache) {
+    if ([...invalidatedPrefixes].some((prefix) => entry.pathname === prefix || entry.pathname.startsWith(`${prefix}/`))) responseCache.delete(key)
+  }
+}
 
 export async function fetchApi(path: string, init?: RequestInit): Promise<Response> {
   try {
@@ -22,14 +52,17 @@ export function getApiAuth(): AuthResponse | null {
   } catch { return null }
 }
 export function saveApiAuth(auth: AuthResponse, rememberMe?: boolean): void {
+  const previousUserId = getApiAuth()?.user.id
   const persist = rememberMe ?? localStorage.getItem(storageKey) !== null
   localStorage.removeItem(storageKey)
   sessionStorage.removeItem(sessionStorageKey)
   if (persist) localStorage.setItem(storageKey, JSON.stringify(auth))
   else sessionStorage.setItem(sessionStorageKey, JSON.stringify(auth))
+  if (previousUserId && previousUserId !== auth.user.id) responseCache.clear()
   window.dispatchEvent(new Event('cesmas-auth-change'))
 }
 export function clearApiAuth(): void {
+  responseCache.clear()
   localStorage.removeItem(storageKey)
   sessionStorage.removeItem(sessionStorageKey)
   localStorage.removeItem('cesmas.academic-structure.v1')
@@ -47,6 +80,14 @@ async function responseError(response: Response, notFoundMessage?: string): Prom
 export async function authenticatedRequest(path: string, init: RequestInit = {}): Promise<Response> {
   let auth = getApiAuth()
   if (!auth) throw new Error('Sign in to your institution account to continue.')
+  const method = (init.method ?? 'GET').toUpperCase()
+  const pathname = path.split('?')[0] ?? path
+  const cacheKey = requestCacheKey(auth.user.id, path)
+  if (method === 'GET') {
+    const cached = responseCache.get(cacheKey)
+    if (cached && cached.expiresAt > Date.now()) return cached.response.clone()
+    if (cached) responseCache.delete(cacheKey)
+  }
   const send = (token: string) => fetchApi(path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init.headers, Authorization: `Bearer ${token}` },
@@ -64,6 +105,16 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
       clearApiAuth()
       throw new Error('Your session expired. Sign in again to continue.')
     }
+  }
+  if (method === 'GET' && response.ok && response.headers.get('cache-control')?.toLowerCase().includes('no-store') !== true) {
+    responseCache.set(cacheKey, { response: response.clone(), expiresAt: Date.now() + cacheDuration(path), pathname })
+    while (responseCache.size > maxCachedResponses) {
+      const oldest = responseCache.keys().next().value
+      if (oldest === undefined) break
+      responseCache.delete(oldest)
+    }
+  } else if (method !== 'GET' && response.ok) {
+    invalidateResponseCache(path)
   }
   return response
 }
