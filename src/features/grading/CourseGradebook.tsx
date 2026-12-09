@@ -1,145 +1,82 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Check, ClipboardList, Save, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Role } from '@/types'
-import { students } from '@/mocks/data'
-import { getApplicantSession } from '@/features/admissions/applicant-auth'
-import { getAssignedProgrammes } from '@/features/academics/tutor-assignments'
-import { attendanceStorageKey, getAttendanceSessions } from '@/features/attendance/attendance-store'
-import { courseOfferingStorageKey, getCourseOfferings, getCourseRegistrations, registrationStorageKey } from '@/features/registration/registration-store'
-import { getGradingScheme, gradingSchemesStorageKey } from './grading-store'
-import { getGradebookRecords, getResultApprovalPolicy, gradebookStorageKey, resultApprovalPolicyChangedEvent, saveGradebookRecords, type ManagedGradebookRecord } from './gradebook-store'
+import { loadRegistrationDashboard, type RegistrationOffering } from '@/features/registration/registration-api'
+import { loadGradingDashboard, loadGradebook, saveGradebookMarks, approveGradebookResult, type GradebookData, type GradebookStudent } from './grading-api'
 import './course-gradebook.css'
 
-type RosterStudent = { studentId: string; studentName: string; programme: string }
-const keyFor = (studentId: string, courseId: string, session: string, semester: string) => `${studentId}:${courseId}:${session}:${semester}`
-
 export default function CourseGradebook({ role, actorName }: { role: Role; actorName: string }) {
-  const canManageScores = ['Institution Administrator', 'Lecturer', 'Class Tutor'].includes(role)
-  const applicant = getApplicantSession()
-  const studentName = applicant?.name ?? actorName
-  const studentId = applicant?.applicationId ?? students.find((student) => student.name.trim().toLowerCase() === studentName.trim().toLowerCase())?.id
-  const [offerings, setOfferings] = useState(getCourseOfferings)
-  const [registrations, setRegistrations] = useState(getCourseRegistrations)
-  const [records, setRecords] = useState(getGradebookRecords)
-  const [approvalPolicy, setApprovalPolicy] = useState(getResultApprovalPolicy)
-  const [attendanceRefresh, setAttendanceRefresh] = useState(0)
+  const [offerings, setOfferings] = useState<RegistrationOffering[]>([])
+  const [schemes, setSchemes] = useState<Awaited<ReturnType<typeof loadGradingDashboard>>['schemes']>([])
+  const [policy, setPolicy] = useState<Role[]>([])
+  const [canEnterMarks, setCanEnterMarks] = useState(false)
+  const [canApprove, setCanApprove] = useState(false)
   const [courseId, setCourseId] = useState('')
-  const [drafts, setDrafts] = useState<Record<string, number | null>>({})
-  const assignedProgrammes = role === 'Class Tutor' ? getAssignedProgrammes(actorName) : []
-  const studentRegistrations = registrations.filter((item) => item.status === 'Approved' && (item.studentId === studentId || item.studentName.trim().toLowerCase() === studentName.trim().toLowerCase()))
-  const courseOptions = offerings.filter((course) => (role !== 'Class Tutor' || assignedProgrammes.includes(course.programme))
-    && (role !== 'Lecturer' || course.lecturer.trim().toLowerCase() === actorName.trim().toLowerCase())
-    && (role !== 'Student' || records.some((record) => record.approvalStatus === 'Approved' && (record.studentId === studentId || record.studentName?.trim().toLowerCase() === studentName.trim().toLowerCase()) && record.courseId === course.id)
-      && studentRegistrations.some((registration) => registration.courseId === course.id)))
-  const course = courseOptions.find((item) => item.id === courseId) ?? courseOptions[0]
-  const registration = course ? studentRegistrations.find((item) => item.courseId === course.id) : undefined
-  const academicSession = registration?.academicSession ?? registrations.find((item) => item.courseId === course?.id && item.status === 'Approved')?.academicSession ?? '2026/2027'
-  const semester = course?.semester ?? 'First semester'
-  const scheme = course ? getGradingScheme(academicSession, course.programme) : undefined
-  const canReviewResults = approvalPolicy.includes(role)
+  const [data, setData] = useState<GradebookData | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, Record<string, number | null>>>({})
+  const [loading, setLoading] = useState(true)
+  const [busyId, setBusyId] = useState('')
+  const [error, setError] = useState('')
+  const canManage = canEnterMarks
 
   useEffect(() => {
-    const refresh = (event: StorageEvent) => {
-      if (![gradebookStorageKey, gradingSchemesStorageKey, registrationStorageKey, courseOfferingStorageKey, attendanceStorageKey, null].includes(event.key)) return
-      setRecords(getGradebookRecords())
-      setOfferings(getCourseOfferings())
-      setRegistrations(getCourseRegistrations())
-      setApprovalPolicy(getResultApprovalPolicy())
-      setAttendanceRefresh((value) => value + 1)
+    let alive = true
+    void Promise.all([loadGradingDashboard(), loadRegistrationDashboard({ academicSession: '2026/2027', semester: 'First semester', programme: 'All programmes', level: 'All levels' })])
+      .then(([grading, registration]) => { if (!alive) return; setSchemes(grading.schemes); setPolicy(grading.approvalPolicy); setCanEnterMarks(grading.permissions.canManage); setCanApprove(grading.permissions.canApprove); const available = registration.offerings.filter((item) => role !== 'Student' || registration.registrations.some((row) => row.courseId === item.id && row.status === 'Approved')); setOfferings(available); setCourseId((current) => current || available[0]?.id || '') })
+      .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : 'Could not load the course gradebook.') })
+      .finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [role])
+
+  useEffect(() => {
+    if (!courseId) { setData(null); return }
+    let alive = true
+    const load = async () => {
+      try {
+        const [gradebook, grading] = await Promise.all([loadGradebook(courseId), loadGradingDashboard()])
+        if (!alive) return
+        setData(gradebook); setSchemes(grading.schemes); setPolicy(grading.approvalPolicy); setCanEnterMarks(grading.permissions.canManage); setCanApprove(grading.permissions.canApprove)
+      } catch (cause) { if (alive) { setError(cause instanceof Error ? cause.message : 'Could not load course gradebook.'); setData(null) } }
     }
-    const refreshResults = () => { setRecords(getGradebookRecords()); setApprovalPolicy(getResultApprovalPolicy()) }
-    window.addEventListener('storage', refresh)
-    window.addEventListener('focus', refreshResults)
-    window.addEventListener(resultApprovalPolicyChangedEvent, refreshResults)
-    return () => { window.removeEventListener('storage', refresh); window.removeEventListener('focus', refreshResults); window.removeEventListener(resultApprovalPolicyChangedEvent, refreshResults) }
-  }, [])
+    void load()
+    return () => { alive = false }
+  }, [courseId])
 
-  const roster: RosterStudent[] = (() => {
-    if (!course) return []
-    const approved = registrations.filter((row) => row.status === 'Approved' && row.courseId === course.id && row.academicSession === academicSession && row.semester === semester)
-    if (role === 'Student') return approved.filter((row) => row.studentId === studentId || row.studentName.trim().toLowerCase() === studentName.trim().toLowerCase()).map((row) => ({ studentId: row.studentId, studentName: row.studentName, programme: row.programme }))
-    return [...new Map(approved.map((row) => [row.studentId, { studentId: row.studentId, studentName: row.studentName, programme: row.programme }])).values()]
-  })()
+  const selected = offerings.find((item) => item.id === courseId) ?? offerings[0]
+  const scheme = selected ? schemes.find((item) => item.active && item.academicSession === selected.academicSession && item.programme === selected.programme) ?? schemes.find((item) => item.active && item.academicSession === selected.academicSession && item.programme === 'All programmes') : undefined
+  const totalWeight = scheme?.criteria.reduce((sum, item) => sum + item.weight, 0) ?? 0
+  const courseRows = data?.students ?? []
+  const visibleRows = role === 'Student' ? courseRows.filter((item) => item.status === 'APPROVED') : courseRows
+  const scoreValue = (student: GradebookStudent, criterionId: string) => drafts[student.studentId]?.[criterionId] ?? student.scores[criterionId] ?? ''
 
-  const recordFor = (student: RosterStudent) => records.find((record) => keyFor(record.studentId, record.courseId, record.academicSession, record.semester) === keyFor(student.studentId, course?.id ?? '', academicSession, semester))
-  const scoreFor = (student: RosterStudent, criterionId: string) => {
-    const key = `${keyFor(student.studentId, course?.id ?? '', academicSession, semester)}:${criterionId}`
-    if (Object.hasOwn(drafts, key)) return drafts[key] ?? undefined
-    return recordFor(student)?.scores[criterionId]
+  const save = async (student: GradebookStudent) => {
+    if (!scheme || !selected) return
+    const values: Record<string, number> = { ...student.scores }
+    for (const [key, value] of Object.entries(drafts[student.studentId] ?? {})) if (value === null) delete values[key]; else if (value !== undefined) values[key] = value
+    const valid = scheme.criteria.every((item) => item.weight === 0 || Number.isFinite(values[item.id]))
+    if (!valid) { toast.error('Enter a score for every required criterion before submitting the result.'); return }
+    setBusyId(student.studentId)
+    try { await saveGradebookMarks(student.studentId, selected.id, values); const fresh = await loadGradebook(selected.id); setData(fresh); setDrafts((current) => { const next = { ...current }; delete next[student.studentId]; return next }); toast.success(`Marks saved for ${student.studentName}`) }
+    catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Could not save marks.') }
+    finally { setBusyId('') }
   }
-  const attendanceRate = (student: RosterStudent) => {
-    void attendanceRefresh
-    const studentRegistration = registrations.find((item) => item.status === 'Approved' && item.studentId === student.studentId && item.courseId === course?.id && item.academicSession === academicSession && item.semester === semester)
-    const sessions = getAttendanceSessions().filter((item) => item.courseId === course?.id && item.academicSession === academicSession && item.semester === semester && (!studentRegistration || item.studyMode === studentRegistration.studyMode) && item.status === 'Closed')
-    if (!sessions.length) return undefined
-    return Math.round(sessions.filter((item) => item.marks.some((mark) => mark.studentId === student.studentId && (mark.status === 'Present' || mark.status === 'Late'))).length * 100 / sessions.length)
+  const approve = async (student: GradebookStudent) => {
+    if (!selected) return
+    setBusyId(student.studentId)
+    try { await approveGradebookResult(student.studentId, selected.id); setData(await loadGradebook(selected.id)); toast.success(`Approval recorded for ${student.studentName}`) }
+    catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Could not approve result.') }
+    finally { setBusyId('') }
   }
-  const rowTotal = (student: RosterStudent) => {
-    if (!scheme) return { points: 0, availableWeight: 0, complete: false }
-    let points = 0; let availableWeight = 0; let complete = true
-    for (const criterion of scheme.criteria) {
-      if (criterion.weight === 0) continue
-      const raw = criterion.category === 'attendance' ? attendanceRate(student) : scoreFor(student, criterion.id)
-      if (raw === undefined) { complete = false; continue }
-      availableWeight += criterion.weight; points += raw * criterion.weight / 100
-    }
-    return { points, availableWeight, complete }
-  }
+  const total = (student: GradebookStudent) => scheme?.criteria.reduce((sum, item) => sum + (Number(student.scores[item.id]) || 0) * item.weight / 100, 0) ?? 0
+  const filteredOfferings = useMemo(() => offerings.filter((item) => role !== 'Lecturer' || item.lecturer.trim().toLowerCase() === actorName.trim().toLowerCase()), [offerings, role, actorName])
 
-  const saveRow = (student: RosterStudent) => {
-    if (!canManageScores || !course || !scheme) return
-    const id = keyFor(student.studentId, course.id, academicSession, semester)
-    if (scheme.criteria.some((criterion) => criterion.category !== 'attendance' && Object.hasOwn(drafts, `${id}:${criterion.id}`) && drafts[`${id}:${criterion.id}`] !== null && (!Number.isFinite(drafts[`${id}:${criterion.id}`]) || drafts[`${id}:${criterion.id}`]! < 0 || drafts[`${id}:${criterion.id}`]! > 100))) { toast.error('Enter component marks from 0 to 100.'); return }
-    const previous = recordFor(student)
-    const scores = { ...(previous?.scores ?? {}) }
-    for (const criterion of scheme.criteria) if (criterion.category !== 'attendance') {
-      const draftKey = `${id}:${criterion.id}`
-      if (Object.hasOwn(drafts, draftKey)) {
-        if (drafts[draftKey] === null) delete scores[criterion.id]
-        else if (drafts[draftKey] !== undefined) scores[criterion.id] = drafts[draftKey]
-      }
-    }
-    const complete = scheme.criteria.every((criterion) => criterion.weight === 0 || (criterion.category === 'attendance' ? attendanceRate(student) !== undefined : Number.isFinite(scores[criterion.id])))
-    const policy = getResultApprovalPolicy()
-    const updated: ManagedGradebookRecord = { studentId: student.studentId, studentName: student.studentName, courseId: course.id, academicSession, semester, scores, updatedAt: new Date().toISOString(), updatedBy: actorName, approvalStatus: !complete ? 'Draft' : policy.length ? 'Pending approval' : 'Awaiting approval setup', approvalPolicy: policy, approvals: [] }
-    const next = [...records.filter((item) => keyFor(item.studentId, item.courseId, item.academicSession, item.semester) !== id), updated]
-    saveGradebookRecords(next); setRecords(next)
-    setDrafts((current) => { const clean = { ...current }; for (const criterion of scheme.criteria) delete clean[`${id}:${criterion.id}`]; return clean })
-    toast.success(complete ? policy.length ? `Marks saved for ${student.studentName} and sent for approval` : `Marks saved for ${student.studentName}; approval setup is required` : `Draft marks saved for ${student.studentName}`)
-  }
-
-  const approveResult = (student: RosterStudent) => {
-    if (!course) return
-    const current = recordFor(student)
-    if (!current || current.approvalStatus !== 'Pending approval') return
-    const policy = current.approvalPolicy?.length ? current.approvalPolicy : getResultApprovalPolicy()
-    const approvals = current.approvals ?? []
-    const nextRole = policy[approvals.length]
-    if (!nextRole || role !== nextRole) return
-    const updated: ManagedGradebookRecord = { ...current, approvalPolicy: policy, approvals: [...approvals, { role: nextRole, approvedBy: actorName, approvedAt: new Date().toISOString() }], approvalStatus: approvals.length + 1 >= policy.length ? 'Approved' : 'Pending approval', updatedAt: new Date().toISOString(), updatedBy: actorName }
-    const id = keyFor(student.studentId, course.id, academicSession, semester)
-    const next = records.map((record) => keyFor(record.studentId, record.courseId, record.academicSession, record.semester) === id ? updated : record)
-    saveGradebookRecords(next); setRecords(next)
-    toast.success(updated.approvalStatus === 'Approved' ? `Result approved and released for ${student.studentName}` : `Result approval recorded for ${student.studentName}`, { description: updated.approvalStatus === 'Approved' ? 'The student can now access this result.' : `Next approver: ${policy[approvals.length + 1]}` })
-  }
-
-  return <section className="card course-gradebook">
-    <div className="card-head"><div><h2>{role === 'Student' ? 'My course grades' : 'Course gradebook'}</h2><p>{role === 'Student' ? 'Only approved results are released to you.' : 'Record marks and complete the institution approval stages before students can access results.'}</p></div><ClipboardList size={18}/></div>
-    <div className="gradebook-controls"><label className="form-label">Course<select value={course?.id ?? ''} onChange={(event) => setCourseId(event.target.value)}><option value="">{role === 'Student' ? 'Choose an available result' : 'Choose a course'}</option>{courseOptions.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.title}</option>)}</select></label>{course && <div className="gradebook-course-context"><b>{course.programme}</b><span>{academicSession} · {semester} · {course.credits} credits</span></div>}</div>
-    {!course ? <div className="gradebook-empty"><ClipboardList size={22}/><b>{role === 'Student' ? 'No released results available' : 'No assigned courses available'}</b><span>{role === 'Student' ? 'Your results appear here after every administrator-configured approval stage is complete.' : 'Approve student registrations before entering marks.'}</span></div> : !scheme ? <div className="gradebook-empty"><b>No active grading scheme applies</b><span>An administrator must activate a grading scheme for {course.programme} in {academicSession} before course marks can be calculated.</span></div> : !roster.length ? <div className="gradebook-empty"><b>No approved students on this course roster</b><span>Only approved course registrations are included in the gradebook.</span></div> : <>
-      <div className="gradebook-scheme-note"><Check size={14}/><span><b>{scheme.name}</b> · {scheme.criteria.reduce((sum, item) => sum + item.weight, 0)}% total weight</span><small>Marks are entered as percentages out of 100.</small></div>
-      <div className="table-scroll"><table><thead><tr>{role !== 'Student' && <th>STUDENT</th>}{scheme.criteria.map((criterion) => <th key={criterion.id}>{criterion.name.toUpperCase()}<small>{criterion.weight}% · {criterion.category === 'attendance' ? 'Auto from attendance' : 'Score / 100'}</small></th>)}<th>WEIGHTED TOTAL</th>{(canManageScores || canReviewResults) && <th>STATUS / ACTION</th>}</tr></thead><tbody>{roster.map((student) => {
-        const result = rowTotal(student)
-        const saved = recordFor(student)
-        const rowPolicy = saved?.approvalPolicy ?? approvalPolicy
-        const nextApprover = rowPolicy[saved?.approvals?.length ?? 0]
-        const canApprove = saved?.approvalStatus === 'Pending approval' && role === nextApprover
-        return <tr key={student.studentId}>{role !== 'Student' && <td><b>{student.studentName}</b><small>{student.studentId}</small></td>}{scheme.criteria.map((criterion) => {
-          const value = criterion.category === 'attendance' ? attendanceRate(student) : scoreFor(student, criterion.id)
-          return <td key={criterion.id}>{role === 'Student' ? value === undefined ? '—' : `${value.toFixed(1)}%` : criterion.category === 'attendance' ? value === undefined ? <span className="gradebook-unmarked">No closed classes</span> : <span className="gradebook-attendance-value">{value}%</span> : canManageScores ? <input className="gradebook-score-input" type="number" min="0" max="100" step="0.1" aria-label={`${criterion.name} score for ${student.studentName}`} placeholder="—" value={scoreFor(student, criterion.id) ?? ''} onChange={(event) => { const score = event.target.value === '' ? null : Number(event.target.value); setDrafts((current) => ({ ...current, [`${keyFor(student.studentId, course.id, academicSession, semester)}:${criterion.id}`]: score })) }}/> : value === undefined ? <span className="gradebook-unmarked">Not entered</span> : <span>{value.toFixed(1)}%</span>}</td>
-        })}<td><b>{result.points.toFixed(1)}</b><small>{role === 'Student' ? 'Released result' : saved?.approvalStatus ?? 'Not submitted'}</small></td>{(canManageScores || canReviewResults) && <td>{canApprove ? <button className="button primary small" onClick={() => approveResult(student)}><ShieldCheck size={13}/> Approve</button> : canManageScores && saved?.approvalStatus !== 'Pending approval' ? <button className="button secondary small" onClick={() => saveRow(student)}><Save size={13}/> Save marks</button> : <span className="muted">{saved?.approvalStatus ?? 'Not submitted'}</span>}</td>}</tr>
-      })}</tbody></table></div>
+  return <section className="card course-gradebook"><div className="card-head"><div><h2>{role === 'Student' ? 'My course grades' : 'Course gradebook'}</h2><p>{role === 'Student' ? 'Results become visible after the full approval process.' : 'Enter course marks and follow each result through approval.'}</p></div><ClipboardList size={18}/></div>
+    {error && <div className="grading-inline-error" role="alert">{error}</div>}
+    <div className="gradebook-controls"><label className="form-label">Course<select value={selected?.id ?? ''} onChange={(event) => setCourseId(event.target.value)}><option value="">Choose a course</option>{filteredOfferings.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.title}</option>)}</select></label>{selected && <div className="gradebook-course-context"><b>{selected.programme}</b><span>{selected.academicSession} · {selected.semester} · {selected.credits} credits</span></div>}</div>
+    {loading ? <div className="gradebook-empty">Loading courses…</div> : !selected ? <div className="gradebook-empty"><ClipboardList size={22}/><b>No course offerings available</b><span>Course offerings are loaded from your institution’s course registration records.</span></div> : !scheme ? <div className="gradebook-empty"><b>No active grading scheme applies</b><span>Create and activate a scheme for {selected.programme} or All programmes in {selected.academicSession}.</span></div> : !data ? <div className="gradebook-empty">Loading course roster…</div> : !visibleRows.length ? <div className="gradebook-empty"><b>No approved students on this course roster</b><span>Approved course registrations appear here automatically.</span></div> : <>
+      <div className="gradebook-scheme-note"><Check size={14}/><span><b>{scheme.name}</b> · {totalWeight}% total weight</span><small>Marks are entered as scores out of 100.</small></div>
+      <div className="table-scroll"><table><thead><tr>{role !== 'Student' && <th>STUDENT</th>}{scheme.criteria.map((criterion) => <th key={criterion.id}>{criterion.name.toUpperCase()}<small>{criterion.weight}% · score / 100</small></th>)}<th>WEIGHTED TOTAL</th>{(canManage || (canApprove && policy.includes(role))) && <th>STATUS / ACTION</th>}</tr></thead><tbody>{visibleRows.map((student) => { const nextApprover = student.approvalPolicy[student.approvals.length]; const canReview = canApprove && student.status === 'PENDING_APPROVAL' && nextApprover === role; return <tr key={student.studentId}>{role !== 'Student' && <td><b>{student.studentName}</b><small>{student.studentId}</small></td>}{scheme.criteria.map((criterion) => <td key={criterion.id}>{role === 'Student' ? `${(student.scores[criterion.id] ?? 0).toFixed(1)}%` : canManage ? <input className="gradebook-score-input" type="number" min="0" max="100" step="0.1" aria-label={`${criterion.name} score for ${student.studentName}`} value={scoreValue(student, criterion.id)} onChange={(event) => { const value = event.target.value === '' ? null : Number(event.target.value); setDrafts((current) => ({ ...current, [student.studentId]: { ...current[student.studentId], [criterion.id]: value } })) }}/> : Number.isFinite(student.scores[criterion.id]) ? `${student.scores[criterion.id]}%` : '—'}</td>)}<td><b>{total(student).toFixed(1)}</b><small>{student.status.replaceAll('_', ' ').toLowerCase()}</small></td>{(canManage || (canApprove && policy.includes(role))) && <td>{canReview ? <button className="button primary small" disabled={busyId === student.studentId} onClick={() => void approve(student)}><ShieldCheck size={13}/> Approve</button> : canManage && student.status !== 'PENDING_APPROVAL' ? <button className="button secondary small" disabled={busyId === student.studentId} onClick={() => void save(student)}><Save size={13}/> Save marks</button> : <span className="muted">{student.status.replaceAll('_', ' ').toLowerCase()}</span>}</td>}</tr> })}</tbody></table></div>
     </>}
   </section>
 }
