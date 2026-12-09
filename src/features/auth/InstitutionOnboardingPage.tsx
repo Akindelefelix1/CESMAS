@@ -204,7 +204,7 @@ export function InstitutionOnboardingPage() {
           id={id}
           autoComplete="new-password"
           type={visible ? 'text' : 'password'}
-          minLength={12}
+          minLength={8}
           required
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -335,7 +335,7 @@ export function InstitutionOnboardingPage() {
                 <div className="onboarding-fields">
                   {field('ownerName', 'Administrator full name')}
                   {field('ownerEmail', 'Administrator email', 'email')}
-                  {passwordField('owner-password', 'Password (at least 12 characters)', form.ownerPassword, showPassword, (value) => update('ownerPassword', value), () => setShowPassword((shown) => !shown))}
+                  {passwordField('owner-password', 'Password (at least 8 characters)', form.ownerPassword, showPassword, (value) => update('ownerPassword', value), () => setShowPassword((shown) => !shown))}
                   {passwordField('confirm-owner-password', 'Confirm password', confirmPassword, showConfirmPassword, setConfirmPassword, () => setShowConfirmPassword((shown) => !shown))}
                 </div>
               </section>
