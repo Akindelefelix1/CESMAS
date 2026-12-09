@@ -1,7 +1,8 @@
 import { authenticatedRequest } from '@/features/auth/api-auth'
 import type { Student } from '@/types'
 
-export type StudentRecord = Student & {
+export type StudentRecord = Omit<Student, 'balance'> & {
+  balance: number | null
   email: string
   phone: string | null
   dateOfBirth: string | null

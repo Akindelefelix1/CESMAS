@@ -21,6 +21,7 @@ export type AdmissionDashboard = {
   programmes: string[]
 }
 export type PublicAdmissionCycle = ApplicationCycle & { isOpen: boolean; institutionName: string }
+export type PublicApplicationPaymentStatus = Pick<AdmissionApplication, 'id' | 'status' | 'feeStatus' | 'feeAmount' | 'currency'>
 
 type ApiError = { message?: string | string[] }
 
@@ -69,4 +70,16 @@ export async function submitAdmissionApplication(input: {
   return read(await fetchApi(`/admissions/public/cycles/${encodeURIComponent(slug)}/applications`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   }), 'Could not submit your application')
+}
+
+export async function startAdmissionPayment(applicationNumber: string, email: string): Promise<{ checkoutUrl: string }> {
+  return read(await fetchApi(`/admissions/public/applications/${encodeURIComponent(applicationNumber)}/payment`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }), 'Could not start the application fee payment')
+}
+
+export async function loadPublicApplicationPaymentStatus(applicationNumber: string): Promise<PublicApplicationPaymentStatus> {
+  return read(await fetchApi(`/admissions/public/applications/${encodeURIComponent(applicationNumber)}/payment-status`), 'Could not load application payment status')
+}
+
+export async function lookupPublicAdmissionApplication(applicationNumber: string, email: string): Promise<AdmissionApplication> {
+  return read(await fetchApi('/admissions/public/applications/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ applicationNumber, email }) }), 'Could not find this application')
 }
