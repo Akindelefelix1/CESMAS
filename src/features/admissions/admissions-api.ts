@@ -37,6 +37,11 @@ export async function loadAdmissionDashboard(): Promise<AdmissionDashboard> {
   return read(await authenticatedRequest('/admissions'), 'Could not load admissions')
 }
 
+export async function loadAdmissionReviewCount(): Promise<number> {
+  const result = await read<{ count: number }>(await authenticatedRequest('/admissions/pending-count'), 'Could not load admission review count')
+  return result.count
+}
+
 export async function createAdmissionCycle(input: Omit<ApplicationCycle, 'id' | 'slug' | 'status'>): Promise<ApplicationCycle> {
   return read(await authenticatedRequest('/admissions/cycles', { method: 'POST', body: JSON.stringify(input) }), 'Could not create the application link')
 }

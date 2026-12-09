@@ -1,4 +1,5 @@
 .registration-page{display:grid;gap:14px}
+.registration-alert{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #f0c9c5;border-radius:8px;background:#fff4f2;color:#a64236;font-size:12px;line-height:1.5}
 .registration-page>.page-heading{margin-bottom:0}
 .registration-heading-actions{display:flex;gap:7px}
 .registration-filter-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:13px 15px}

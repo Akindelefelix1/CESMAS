@@ -20,7 +20,7 @@ export default function StudentDetailPage(_props: { role?: Role; actorName?: str
 
   useEffect(() => {
     let active = true
-    void loadStudent(studentId.replaceAll('-', '/')).then((record) => { if (active) setProfile({ id: studentId, student: record }) }).catch((reason: unknown) => { if (active) setProfile({ id: studentId, error: reason instanceof Error ? reason.message : 'Could not load student profile.' }) })
+    void loadStudent(studentId).then((record) => { if (active) setProfile({ id: studentId, student: record }) }).catch((reason: unknown) => { if (active) setProfile({ id: studentId, error: reason instanceof Error ? reason.message : 'Could not load student profile.' }) })
     return () => { active = false }
   }, [studentId])
 
