@@ -13,6 +13,7 @@ function requestCacheKey(userId: string, path: string) { return `${userId}:${pat
 
 function cacheDuration(path: string): number {
   const pathname = path.split('?')[0] ?? path
+  if (pathname.startsWith('/calendar')) return 10_000
   if (pathname.startsWith('/announcements')) return 10_000
   if (pathname.includes('/search') || pathname.includes('/pending-count')) return 10_000
   if (pathname.endsWith('/academic-structure') || pathname.endsWith('/institution-roles')) return 5 * 60_000
@@ -27,6 +28,7 @@ function invalidateResponseCache(path: string) {
   const invalidatedPrefixes = new Set([resourcePrefix])
   if (resourcePrefix === '/admissions') invalidatedPrefixes.add('/students')
   if (resourcePrefix === '/registration') invalidatedPrefixes.add('/grading')
+  if (resourcePrefix === '/calendar') invalidatedPrefixes.add('/announcements')
   if (resourcePrefix === '/auth') {
     invalidatedPrefixes.add('/admissions')
     invalidatedPrefixes.add('/students')

@@ -20,21 +20,5 @@ export type CalendarEvent = {
   approvalStatus?: 'Not required' | 'Pending approval' | 'Approved' | 'Rejected'
   reviewedBy?: string
   reviewNote?: string
-}
-
-export const calendarStorageKey = 'cesmas.calendar-events.v1'
-
-export function getCalendarEvents(): CalendarEvent[] {
-  try {
-    const value = localStorage.getItem(calendarStorageKey)
-    return value ? JSON.parse(value) as CalendarEvent[] : []
-  } catch {
-    return []
-  }
-}
-
-export function saveCalendarEvent(event: CalendarEvent): CalendarEvent[] {
-  const events = [event, ...getCalendarEvents().filter((item) => item.id !== event.id)].sort((a, b) => a.startDate.localeCompare(b.startDate) || a.startTime.localeCompare(b.startTime))
-  localStorage.setItem(calendarStorageKey, JSON.stringify(events))
-  return events
+  notifyOnPublish?: boolean
 }
