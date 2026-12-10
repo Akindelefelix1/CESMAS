@@ -18,6 +18,13 @@ export async function inviteInstitutionMember(email: string, role: string): Prom
   return data as InstitutionInvitation
 }
 
+export async function resendInstitutionInvitation(id: string): Promise<InstitutionInvitation> {
+  const response = await authenticatedRequest(`/auth/invitations/${encodeURIComponent(id)}/resend`, { method: 'POST' })
+  const data = await response.json().catch(() => null) as InstitutionInvitation | { message?: string } | null
+  if (!response.ok) throw new Error((data as { message?: string } | null)?.message ?? `Could not resend invitation (${response.status}).`)
+  return data as InstitutionInvitation
+}
+
 export async function updateInstitutionMember(id: string, input: { role?: string; active?: boolean }): Promise<InstitutionMember> {
   const response = await authenticatedRequest(`/auth/institution-members/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) })
   const data = await response.json().catch(() => null) as InstitutionMember | { message?: string } | null

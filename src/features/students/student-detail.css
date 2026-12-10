@@ -7,6 +7,7 @@
 .student-profile-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:10px}
 .student-profile-meta span{display:inline-flex;align-items:center;gap:5px}
 .student-profile-banner>.badge{align-self:flex-start}
+.student-profile-status{display:grid;justify-items:end;gap:10px}.student-status-actions{display:flex;align-items:center;gap:7px}.student-delete-button{color:#b91c1c!important;border-color:#f1caca!important}
 .student-detail-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .student-stat{display:flex;flex-direction:column;gap:6px;padding:15px 16px}
 .student-stat>span,.student-stat>small{font-size:10px;color:var(--muted)}
