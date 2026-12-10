@@ -1,6 +1,6 @@
 # Cephas HigherEd (CESMAS)
 
-CESMAS is a higher education management platform with a React frontend and a NestJS API in the sibling `CESMAS-BE` repository. Institution authentication, profile settings, role permissions, institution invitations, academic structure, and teaching staff schedules use the API. Other product areas still contain local demonstration data and simulated interactions; they are not yet backed by production services.
+CESMAS is a higher education management platform with a React frontend and a NestJS API in the sibling `CESMAS-BE` repository. Institution authentication, profile settings, role permissions, institution invitations, academic structure, teaching staff schedules, deferments, counselling, and e-library resources use the API. Other product areas still contain local demonstration data and simulated interactions; they are not yet backed by production services.
 
 ## Run locally
 

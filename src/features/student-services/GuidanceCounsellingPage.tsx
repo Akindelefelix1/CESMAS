@@ -47,7 +47,7 @@ export default function GuidanceCounsellingPage({ role }: { role: Role; actorNam
       if (requestedPage > Math.max(1, result.totalPages)) { setPage(Math.max(1, result.totalPages)); return }
       setStoredData(result); setLoadedContext(`${userId}:${role}`)
     }
-    catch (error) { if (requestVersion === loadVersion.current) { setStoredData(null); setLoadError(error instanceof Error ? error.message : 'Could not load counselling workspace.') } }
+    catch (error) { if (requestVersion === loadVersion.current) { setStoredData(null); setLoadedContext(`${userId}:${role}`); setLoadError(error instanceof Error ? error.message : 'Could not load counselling workspace.') } }
     finally { if (requestVersion === loadVersion.current) setLoading(false) }
   }, [page, role, userId])
 
