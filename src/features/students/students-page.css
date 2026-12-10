@@ -1,0 +1,48 @@
+.student-directory-table {
+  min-width: 900px;
+  table-layout: fixed;
+}
+
+.directory .student-directory-table th:first-child,
+.directory .student-directory-table td:first-child {
+  width: 20%;
+}
+
+.student-directory-table th:nth-child(2),
+.student-directory-table td:nth-child(2) {
+  width: 20%;
+}
+
+.student-directory-table th:nth-child(3),
+.student-directory-table td:nth-child(3) {
+  width: 16%;
+}
+
+.student-directory-table th:nth-child(4),
+.student-directory-table td:nth-child(4),
+.student-directory-table th:nth-child(5),
+.student-directory-table td:nth-child(5) {
+  width: 10%;
+}
+
+.student-directory-table th:nth-child(6),
+.student-directory-table td:nth-child(6) {
+  width: 12%;
+}
+
+.student-directory-table th:last-child,
+.student-directory-table td:last-child {
+  width: 12%;
+  text-align: center;
+}
+
+.student-directory-table .row-actions {
+  justify-content: center;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .student-directory-table {
+    min-width: 820px;
+  }
+}

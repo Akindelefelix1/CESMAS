@@ -1,187 +1,111 @@
-import { useEffect, useState } from 'react'
-import { CalendarDays, Check, CheckCheck, Clock3, MapPin, Plus, Users, X, Download, LocateFixed } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { CalendarDays, Check, CheckCheck, Clock3, Download, MapPin, Plus, RefreshCw, ShieldAlert, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Link } from 'react-router-dom'
 import type { Role } from '@/types'
-import { getApplicantSession } from '@/features/admissions/applicant-auth'
-import { students as demoStudents } from '@/mocks/data'
-import { academicSessions, getCourseOfferings, getCourseRegistrations } from '@/features/registration/registration-store'
-import type { CourseOffering } from '@/features/registration/registration-store'
-import { attendanceStorageKey, closeAttendanceSession, distanceMeters, getAttendanceSessions, getEligibleStudents, institutionClassTime, saveAttendanceSessions, type AttendanceMark, type AttendanceStatus, type ClassSession, type ClassStatus } from './attendance-store'
+import { PageHeading } from '@/shared/PageHeading'
+import { useDialogAccessibility } from '@/lib/useDialogAccessibility'
+import { loadAttendanceDashboard, createAttendanceSession, updateAttendanceSession, checkInToAttendance, updateStudentAttendance, type AttendanceDashboard, type AttendanceSession, type AttendanceMarkStatus } from './attendance-api'
 import './attendance.css'
-import { getAssignedProgrammes } from '@/features/academics/tutor-assignments'
-import { getGradingSchemes, gradingSchemesStorageKey, type GradingScheme } from '@/features/grading/grading-store'
 
-const semesters: CourseOffering['semester'][] = ['First semester', 'Second semester']
-const statusOptions: AttendanceStatus[] = ['Present', 'Late', 'Absent']
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
-const canManageAll = (role: Role) => ['Institution Administrator', 'Registrar'].includes(role)
+const dateToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+const fmtDate = (value: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`))
+const errText = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.'
 
-export default function AttendancePage({ role, actorName }: { role: Role; actorName: string }) {
-  const [sessions, setSessions] = useState(getAttendanceSessions)
-  const [offerings, setOfferings] = useState(getCourseOfferings)
-  const [registrations, setRegistrations] = useState(getCourseRegistrations)
-  const [selected, setSelected] = useState<string | null>(null)
-  const [creating, setCreating] = useState(false)
-  const [courseId, setCourseId] = useState('')
-  const [academicSession, setAcademicSession] = useState(academicSessions[0] ?? '2026/2027')
-  const [semester, setSemester] = useState<CourseOffering['semester']>('First semester')
-  const [date, setDate] = useState(today)
-  const [startTime, setStartTime] = useState('09:00')
-  const [endTime, setEndTime] = useState('10:00')
-  const [location, setLocation] = useState('')
-  const [sessionLead, setSessionLead] = useState('')
-  const [studyMode, setStudyMode] = useState<'On-site' | 'Virtual'>('On-site')
-  const [useGeofence, setUseGeofence] = useState(false)
-  const [fenceLatitude, setFenceLatitude] = useState('')
-  const [fenceLongitude, setFenceLongitude] = useState('')
-  const [fenceRadius, setFenceRadius] = useState('100')
-  const [gradingSchemes, setGradingSchemes] = useState<GradingScheme[]>(getGradingSchemes)
+export default function AttendancePage(_props: { role: Role; actorName: string }) {
+  const [data, setData] = useState<AttendanceDashboard | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [selectedId, setSelectedId] = useState('')
+  const [showSchedule, setShowSchedule] = useState(false)
   const [programmeFilter, setProgrammeFilter] = useState('All programmes')
-  const [currentTime, setCurrentTime] = useState(Date.now)
-  const applicant = getApplicantSession()
-  const applicantName = applicant?.name ?? actorName
-  const matchingStudent = demoStudents.find((student) => student.name.trim().toLowerCase() === applicantName.trim().toLowerCase())
-  const matchingStudentRegistration = role === 'Student' ? registrations.find((row) => row.studentId === applicant?.applicationId) ?? registrations.find((row) => row.studentName.trim().toLowerCase() === applicantName.trim().toLowerCase()) : undefined
-  const studentId = role === 'Student' ? matchingStudentRegistration?.studentId ?? applicant?.applicationId ?? matchingStudent?.id ?? '' : ''
-  const studentName = role === 'Student' ? matchingStudentRegistration?.studentName ?? applicantName : ''
-  const assignedProgrammes = role === 'Class Tutor' ? getAssignedProgrammes(actorName) : []
-  const scoped = sessions.filter((item) => {
-    if (canManageAll(role) || role === 'Student') return true
-    const course = offerings.find((offering) => offering.id === item.courseId)
-    if (role === 'Class Tutor') return assignedProgrammes.includes(course?.programme ?? '')
-    if (role === 'Lecturer') return item.tutorName.trim().toLowerCase() === actorName.trim().toLowerCase()
-    return item.tutorName === actorName
-  })
-  const visibleForProgramme = canManageAll(role) && programmeFilter !== 'All programmes' ? scoped.filter((item) => offerings.find((course) => course.id === item.courseId)?.programme === programmeFilter) : scoped
-  const visible = role === 'Student' ? visibleForProgramme.filter((item) => item.status !== 'Pending approval' && getEligibleStudents(item).some((student) => student.studentId === studentId)) : visibleForProgramme
-  const selectedSession = visible.find((item) => item.id === selected) ?? visible[0]
-  const roster = selectedSession ? getEligibleStudents(selectedSession) : []
-  const ownMark = selectedSession?.marks.find((mark) => mark.studentId === studentId)
-  const selectedCourse = selectedSession ? offerings.find((item) => item.id === selectedSession.courseId) : undefined
-  const classHasStarted = !!selectedSession && currentTime >= institutionClassTime(selectedSession.date, selectedSession.startTime)
-  const classHasEnded = !!selectedSession && currentTime >= institutionClassTime(selectedSession.date, selectedSession.endTime)
-  const canManageSession = !!selectedSession && (canManageAll(role) || (role === 'Class Tutor' ? assignedProgrammes.includes(selectedCourse?.programme ?? '') && selectedSession.tutorName.trim().toLowerCase() === actorName.trim().toLowerCase() : role === 'Lecturer' ? selectedSession.tutorName.trim().toLowerCase() === actorName.trim().toLowerCase() : selectedSession.tutorName === actorName)) && role !== 'Student'
-  const counts = visible.flatMap((item) => item.marks)
-  const present = counts.filter((mark) => mark.status === 'Present').length
-  const late = counts.filter((mark) => mark.status === 'Late').length
-  const studentCompletedClasses = role === 'Student' ? visible.filter((item) => item.status === 'Closed') : []
-  const studentAttendedClasses = studentCompletedClasses.filter((item) => item.marks.some((mark) => mark.studentId === studentId && (mark.status === 'Present' || mark.status === 'Late'))).length
-  const completedSessions = visible.filter((item) => item.status === 'Closed')
-  const attendanceOpportunities = role === 'Student' ? studentCompletedClasses.length : completedSessions.reduce((total, item) => total + getEligibleStudents(item).length, 0)
-  const attendedOpportunities = role === 'Student' ? studentAttendedClasses : completedSessions.reduce((total, item) => total + getEligibleStudents(item).filter((student) => item.marks.some((mark) => mark.studentId === student.studentId && (mark.status === 'Present' || mark.status === 'Late'))).length, 0)
-  const stats = { classes: visible.length, open: visible.filter((item) => item.status === 'Open').length, checked: counts.length, present, late, rate: attendanceOpportunities ? Math.round(attendedOpportunities * 100 / attendanceOpportunities) : 0 }
-  useEffect(() => {
-    const refresh = (event: StorageEvent) => {
-      if (event.key === attendanceStorageKey || event.key === null) setSessions(getAttendanceSessions())
-      if (event.key === null || event.key === 'cesmas.course-offerings.v1') setOfferings(getCourseOfferings())
-      if (event.key === null || event.key === 'cesmas.course-registrations.v1') setRegistrations(getCourseRegistrations())
-      if (event.key === gradingSchemesStorageKey || event.key === null) setGradingSchemes(getGradingSchemes())
-    }
-    window.addEventListener('storage', refresh)
-    const closeExpiredRegisters = () => {
-      const now = Date.now()
-      const latest = getAttendanceSessions()
-      let changed = false
-      const next = latest.map((item) => {
-        if (item.status !== 'Open' || now < institutionClassTime(item.date, item.endTime)) return item
-        changed = true
-        return closeAttendanceSession(item, new Date(now).toISOString())
-      })
-      if (changed) { saveAttendanceSessions(next); setSessions(next) }
-    }
-    closeExpiredRegisters()
-    const timer = window.setInterval(() => { setCurrentTime(Date.now()); closeExpiredRegisters() }, 15000)
-    return () => { window.removeEventListener('storage', refresh); window.clearInterval(timer) }
+  const [form, setForm] = useState({ offeringId: '', classDate: dateToday(), startTime: '09:00', endTime: '10:00', location: '', studyMode: 'On-site', useFence: true, latitude: '', longitude: '', radius: '100' })
+  const refresh = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true)
+    try { const result = await loadAttendanceDashboard(); setData(result); setError(''); setSelectedId((current) => result.sessions.some((session) => session.id === current) ? current : result.sessions[0]?.id ?? '') }
+    catch (reason) { setError(errText(reason)) }
+    finally { if (!quiet) setLoading(false) }
   }, [])
-  const update = (next: ClassSession[]) => { setSessions(next); saveAttendanceSessions(next) }
-  const addSession = (event: React.FormEvent) => {
-    event.preventDefault()
-    const course = offerings.find((item) => item.id === courseId)
-    if (!course || !course.studyModes.includes(studyMode) || !date || endTime <= startTime || institutionClassTime(date, endTime) <= Date.now()) { toast.error('Choose a valid course, delivery mode and a future class time.'); return }
-    const latitude = Number(fenceLatitude), longitude = Number(fenceLongitude), radiusMeters = Number(fenceRadius)
-    if (useGeofence && (studyMode !== 'On-site' || !Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180 || !Number.isFinite(radiusMeters) || radiusMeters < 10 || radiusMeters > 5000)) { toast.error('Enter valid on-site geofence coordinates and a radius between 10 m and 5 km.'); return }
-    const responsibleTutor = canManageAll(role) ? sessionLead.trim() || course.lecturer : actorName
-    const session: ClassSession = { id: `CLS-${Date.now()}`, courseId: course.id, courseCode: course.code, courseTitle: course.title, academicSession, semester, date, startTime, endTime, location: location.trim() || (studyMode === 'Virtual' ? 'Online class' : 'Classroom to be confirmed'), studyMode, tutorName: responsibleTutor, status: canManageAll(role) ? 'Scheduled' : 'Pending approval', marks: [], createdAt: new Date().toISOString(), ...(useGeofence ? { geoFence: { latitude, longitude, radiusMeters } } : {}) }
-    update([session, ...sessions]); setSelected(session.id); setCreating(false); setCourseId(''); toast.success(canManageAll(role) ? 'Class session scheduled' : 'Class session sent for admin approval', { description: canManageAll(role) ? 'Students can see the session schedule.' : 'Students will see it after an administrator approves it.' })
+  useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(true), 20000); return () => window.clearInterval(timer) }, [refresh])
+
+  const sessions = data?.sessions ?? []
+  const selected = sessions.find((item) => item.id === selectedId) ?? null
+  const visibleSessions = useMemo(() => programmeFilter === 'All programmes' ? sessions : sessions.filter((item) => item.programme === programmeFilter), [programmeFilter, sessions])
+  const closeModal = () => { if (!busy) setShowSchedule(false) }
+  const scheduleDialogRef = useDialogAccessibility<HTMLFormElement>(showSchedule, closeModal)
+
+  async function schedule(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!data) return
+    setBusy(true)
+    try {
+      const geofence = form.studyMode === 'On-site' && form.useFence ? { latitude: Number(form.latitude), longitude: Number(form.longitude), radiusMeters: Number(form.radius) } : undefined
+      const result = await createAttendanceSession({ offeringId: form.offeringId, classDate: form.classDate, startTime: form.startTime, endTime: form.endTime, location: form.location.trim(), studyMode: form.studyMode, ...(geofence ? { geofence } : {}) })
+      toast.success('Class scheduled'); setShowSchedule(false); await refresh(); setSelectedId(result.id)
+    } catch (reason) { toast.error(errText(reason)) } finally { setBusy(false) }
   }
-  const changeStatus = (nextStatus: ClassStatus) => {
-    if (!selectedSession || !canManageSession) return
-    if (nextStatus === 'Open' && Date.now() < institutionClassTime(selectedSession.date, selectedSession.startTime)) { toast.error('Attendance can be opened when the scheduled class starts.'); return }
-    if (nextStatus === 'Open' && Date.now() >= institutionClassTime(selectedSession.date, selectedSession.endTime)) { toast.error('This class has ended. Its attendance register cannot be opened.'); return }
-    update(sessions.map((item) => item.id !== selectedSession.id ? item : nextStatus === 'Closed' ? closeAttendanceSession(item) : { ...item, status: nextStatus }))
-    toast.success(nextStatus === 'Open' ? 'Attendance is open for students' : nextStatus === 'Closed' ? 'Attendance register closed' : 'Class rescheduled')
+
+  async function setSessionStatus(session: AttendanceSession, status: 'open' | 'close') {
+    setBusy(true)
+    try { await updateAttendanceSession(session.id, status); toast.success(status === 'open' ? 'Attendance register opened' : 'Attendance register closed'); await refresh(true) }
+    catch (reason) { toast.error(errText(reason)) } finally { setBusy(false) }
   }
-  const approveSession = () => {
-    if (!canManageAll(role) || !selectedSession || selectedSession.status !== 'Pending approval') return
-    update(sessions.map((item) => item.id === selectedSession.id ? { ...item, status: 'Scheduled' } : item))
-    toast.success('Class approved', { description: 'The cohort can now see the class schedule. Its register opens at the scheduled start time.' })
+
+  async function studentCheckIn(session: AttendanceSession) {
+    setBusy(true)
+    try {
+      let position: GeolocationPosition | null = null
+      if (session.geoFence) position = await new Promise((resolve, reject) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }) : reject(new Error('Location access is unavailable in this browser.')))
+      const result = await checkInToAttendance(session.id, position ? { latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy } : undefined)
+      toast.success(result.status === 'Late' ? 'Attendance marked late' : 'Attendance marked present'); await refresh(true)
+    } catch (reason) { toast.error(reason instanceof GeolocationPositionError ? 'Location permission is required to check in to this class.' : errText(reason)) } finally { setBusy(false) }
   }
-  const mark = (targetId: string, targetName: string, status: AttendanceStatus, by: AttendanceMark['markedBy']) => {
-    if (!selectedSession || selectedSession.status !== 'Open') return
-    if (Date.now() >= institutionClassTime(selectedSession.date, selectedSession.endTime)) { toast.error('The class has ended and attendance is closed.'); return }
-    if (by === 'Student' && (role !== 'Student' || targetId !== studentId || status !== 'Present')) { toast.error('Students can only mark their own attendance as present.'); return }
-    if (by === 'Tutor' && !canManageSession) { toast.error('You are not assigned to manage this class register.'); return }
-    const eligible = roster.some((item) => item.studentId === targetId)
-    if (!eligible) { toast.error('Only students approved for this course and study mode can be marked.'); return }
-    update(sessions.map((item) => {
-      if (item.id !== selectedSession.id) return item
-      const entry: AttendanceMark = { studentId: targetId, studentName: targetName, status, markedBy: by, markedAt: new Date().toISOString() }
-      return { ...item, marks: [...item.marks.filter((existing) => existing.studentId !== targetId), entry] }
-    }))
-    toast.success(by === 'Student' ? 'Your attendance has been recorded' : `${targetName} marked ${status.toLowerCase()}`)
+
+  async function markStudent(sessionId: string, studentId: string, status: AttendanceMarkStatus) {
+    setBusy(true)
+    try { await updateStudentAttendance(sessionId, studentId, status); toast.success('Attendance updated'); await refresh(true) }
+    catch (reason) { toast.error(errText(reason)) } finally { setBusy(false) }
   }
-  const courseOptions = offerings.filter((course) => (role !== 'Class Tutor' || assignedProgrammes.includes(course.programme)) && (role !== 'Lecturer' || course.lecturer.trim().toLowerCase() === actorName.trim().toLowerCase()))
-  const offeringsForSemester = courseOptions.filter((item) => item.semester === semester)
-  const activeOffering = offerings.find((item) => item.id === courseId)
-  const canSchedule = canManageAll(role) || role === 'Class Tutor' || role === 'Lecturer'
-  const attendanceWeightFor = (session: string | undefined, programmeName: string) => {
-    const activeSchemes = gradingSchemes.filter((item) => item.active && item.academicSession === session)
-    const scheme = activeSchemes.find((item) => item.programme === programmeName) ?? activeSchemes.find((item) => item.programme === 'All programmes')
-    return scheme?.criteria.find((item) => item.category === 'attendance')?.weight ?? 0
+
+  function exportReport() {
+    if (!data?.permissions.canExport) return
+    const rows = data.reports.map((row) => [row.studentName, row.studentId, row.title, row.programme, row.level, row.session, row.classes, row.attended, row.absent, `${row.rate}%`, row.flagged ? 'Flagged' : ''])
+    const csv = [['Student', 'Student ID', 'Course', 'Programme', 'Level', 'Session', 'Classes', 'Attended', 'Absent', 'Attendance rate', 'Follow-up'], ...rows].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `attendance-report-${dateToday()}.csv`; anchor.click(); URL.revokeObjectURL(url)
   }
-  const courseReports = role === 'Student'
-    ? [...new Map(registrations.filter((row) => row.status === 'Approved' && row.studentId === studentId).map((row) => [`${row.courseId}:${row.academicSession}:${row.semester}:${row.studyMode}`, row])).values()].map((registration) => {
-      const course = offerings.find((item) => item.id === registration.courseId)
-      const matching = sessions.filter((item) => item.courseId === registration.courseId && item.academicSession === registration.academicSession && item.semester === registration.semester && item.studyMode === registration.studyMode && item.status === 'Closed')
-      const attended = matching.filter((item) => item.marks.find((mark) => mark.studentId === studentId && (mark.status === 'Present' || mark.status === 'Late'))).length
-      const rate = matching.length ? Math.round(attended * 100 / matching.length) : 0
-      const weight = attendanceWeightFor(registration.academicSession, registration.programme)
-      return { id: `${registration.courseId}:${registration.academicSession}:${registration.semester}:${registration.studyMode}`, title: `${course?.code ?? registration.courseId} · ${course?.title ?? ''} (${registration.academicSession})`, programme: registration.programme, session: registration.academicSession, classes: matching.length, attended, rate, weight, score: rate * weight / 100 }
-    })
-    : [...new Map(visible.flatMap((item) => getEligibleStudents(item).map((student) => [`${item.courseId}:${item.academicSession}:${item.semester}:${item.studyMode}:${student.studentId}`, { ...student, courseId: item.courseId, academicSession: item.academicSession, semester: item.semester, studyMode: item.studyMode }]))).values()].map((student) => {
-      const studentSessions = visible.filter((item) => item.courseId === student.courseId && item.academicSession === student.academicSession && item.semester === student.semester && item.studyMode === student.studyMode && item.status === 'Closed' && getEligibleStudents(item).some((eligible) => eligible.studentId === student.studentId))
-      const attended = studentSessions.filter((item) => item.marks.find((mark) => mark.studentId === student.studentId && (mark.status === 'Present' || mark.status === 'Late'))).length
-      const rate = studentSessions.length ? Math.round(attended * 100 / studentSessions.length) : 0
-      const course = offerings.find((item) => item.id === student.courseId)
-      const programme = registrations.find((row) => row.studentId === student.studentId && row.courseId === student.courseId && row.academicSession === student.academicSession && row.semester === student.semester)?.programme ?? course?.programme ?? ''
-      const weight = attendanceWeightFor(student.academicSession, programme)
-      return { id: `${student.courseId}:${student.academicSession}:${student.semester}:${student.studyMode}:${student.studentId}`, title: `${course?.code ?? student.courseId} · ${student.studentName} (${student.academicSession})`, programme, session: student.academicSession, classes: studentSessions.length, attended, rate, weight, score: rate * weight / 100 }
-    })
-  const selfCheckIn = () => {
-    if (!selectedSession) return
-    if (!selectedSession.geoFence) { mark(studentId, studentName, 'Present', 'Student'); return }
-    if (!navigator.geolocation) { toast.error('This device does not support location check-in.'); return }
-    navigator.geolocation.getCurrentPosition((position) => {
-      const distance = distanceMeters(position.coords, selectedSession.geoFence!)
-      if (distance > selectedSession.geoFence!.radiusMeters) { toast.error(`You are outside the class attendance area (${Math.round(distance)} m away).`); return }
-      mark(studentId, studentName, 'Present', 'Student')
-    }, () => toast.error('Location is required for this class check-in. Allow location access and try again.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 })
-  }
-  return <div className="page attendance-page">
-    <div className="page-heading"><div><div className="eyebrow">TEACHING & LEARNING</div><h1>Class attendance</h1><p>{role === 'Student' ? 'View your eligible class sessions and check in while attendance is open.' : 'Manage programme attendance, class registers, student records and grading reports.'}</p></div>{canSchedule && <button className="button primary" onClick={() => setCreating(true)}><Plus size={16}/> Schedule class</button>}</div>
-    <div className="attendance-metrics"><div className="card"><span>Class sessions</span><b>{stats.classes}</b><small>In your attendance workspace</small></div><div className="card"><span>Open registers</span><b>{stats.open}</b><small>Students can check in now</small></div><div className="card"><span>Attendance entries</span><b>{stats.checked}</b><small>{stats.present} present · {stats.late} late · {stats.checked - stats.present - stats.late} absent</small></div><div className="card"><span>Attendance rate</span><b>{stats.rate}%</b><small>Across closed classes and eligible students</small></div></div>
-    {canManageAll(role) && <div className="attendance-report-filter"><label>Programme<select className="select-small" value={programmeFilter} onChange={(event) => setProgrammeFilter(event.target.value)}><option>All programmes</option>{[...new Set(offerings.map((course) => course.programme))].sort().map((programme) => <option key={programme}>{programme}</option>)}</select></label></div>}
-    {role === 'Institution Administrator' && <section className="card attendance-grading-settings"><div><b>Attendance uses your grading scheme</b><small>The attendance contribution is taken from the active grading scheme for each course programme and session.</small></div><Link className="button secondary small" to="/grading">Manage grading system</Link></section>}
-    <section className="card attendance-report"><div className="card-head"><div><h2>{role === 'Student' ? 'My attendance by course' : 'Class attendance report'}</h2><p>{role === 'Student' ? 'Closed classes count toward your attendance percentage and grade contribution.' : 'Compare classes held, classes attended and attendance score for every enrolled student.'}</p></div><button className="button secondary small" onClick={() => { const rows = [['Course / student', 'Programme', 'Classes held', 'Classes attended', 'Attendance rate', 'Grading weight', 'Weighted attendance score'], ...courseReports.map((row) => [row.title, row.programme, String(row.classes), String(row.attended), `${row.rate}%`, `${row.weight}%`, row.weight ? `${row.score.toFixed(1)} / ${row.weight}` : 'Not included'])]; const csv = rows.map((line) => line.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(',')).join('\r\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); const link = document.createElement('a'); link.href = url; link.download = 'attendance-report.csv'; link.click(); URL.revokeObjectURL(url); toast.success('Attendance report downloaded') }}><Download size={14}/> Export report</button></div><div className="table-scroll"><table><thead><tr><th>COURSE / STUDENT</th><th>PROGRAMME</th><th>CLASSES HELD</th><th>CLASSES ATTENDED</th><th>ATTENDANCE</th><th>GRADING WEIGHT</th><th>ATTENDANCE SCORE</th></tr></thead><tbody>{courseReports.map((row) => <tr key={row.id}><td><b>{row.title}</b></td><td>{row.programme}</td><td>{row.classes}</td><td>{row.attended}</td><td><span className={`badge ${row.rate >= 75 ? 'success' : row.rate ? 'pending' : 'neutral'}`}>{row.rate}%</span></td><td>{row.weight ? `${row.weight}%` : 'Not included'}</td><td>{row.weight ? `${row.score.toFixed(1)} / ${row.weight}` : '—'}</td></tr>)}</tbody></table>{courseReports.length === 0 && <div className="attendance-empty compact"><CheckCheck size={22}/><b>{role === 'Student' ? 'No approved course attendance yet' : 'No closed class registers yet'}</b><p>{role === 'Student' ? 'Your course attendance will appear once you are enrolled and classes have closed.' : 'Closed class registers will appear here with student attendance scores.'}</p></div>}</div></section>
-    <div className="attendance-workspace"><section className="card attendance-sessions"><div className="card-head"><div><h2>{role === 'Student' ? 'Your class sessions' : 'Scheduled classes'}</h2><p>{role === 'Class Tutor' ? 'Sessions you scheduled and control' : 'Select a session to view its attendance register'}</p></div></div>{visible.length ? <div className="attendance-session-list">{visible.map((item) => { const marked = item.marks.length; const enrolled = getEligibleStudents(item).length; return <button key={item.id} className={`attendance-session ${selectedSession?.id === item.id ? 'selected' : ''}`} onClick={() => setSelected(item.id)}><div className="session-date"><b>{new Date(`${item.date}T12:00:00`).toLocaleDateString(undefined, { day: '2-digit' })}</b><small>{new Date(`${item.date}T12:00:00`).toLocaleDateString(undefined, { month: 'short' })}</small></div><span className="session-summary"><b>{item.courseCode} · {item.courseTitle}</b><small>{item.startTime}–{item.endTime} · {item.studyMode} · {marked}/{enrolled} checked in · {item.tutorName}</small></span><span className={`badge ${item.status === 'Open' ? 'success' : item.status === 'Closed' ? 'neutral' : 'pending'}`}>{item.status}</span></button> })}</div> : <div className="attendance-empty"><CalendarDays size={26}/><b>{role === 'Student' ? 'No eligible class sessions' : 'No classes scheduled yet'}</b><p>{role === 'Student' ? 'Approved course registrations will appear here when a tutor schedules a matching session.' : 'Schedule a class to create an attendance register for an enrolled cohort.'}</p></div>}</section>
-      <section className="card attendance-register">{selectedSession ? <><div className="card-head register-head"><div><div className="eyebrow">{selectedSession.academicSession} · {selectedSession.semester}</div><h2>{selectedSession.courseCode} · {selectedSession.courseTitle}</h2><p><CalendarDays size={14}/> {new Date(`${selectedSession.date}T12:00:00`).toLocaleDateString()} · {selectedSession.startTime}–{selectedSession.endTime} <span>·</span> <MapPin size={14}/> {selectedSession.location} <span>·</span> {selectedSession.studyMode} <span>·</span> Lead: {selectedSession.tutorName}</p></div><span className={`badge ${selectedSession.status === 'Open' ? 'success' : selectedSession.status === 'Closed' ? 'neutral' : 'pending'}`}>{selectedSession.status}</span></div>
-        {selectedSession.status === 'Pending approval' && !canManageAll(role) && <div className="attendance-grading-settings"><div><b>Awaiting administrator approval</b><small>Students will see this class session after it has been approved.</small></div></div>}
-        <div className="register-controls">{canManageSession && <>{selectedSession.status === 'Pending approval' && <button className="button primary" onClick={approveSession}><Check size={15}/> Approve & notify students</button>}{selectedSession.status === 'Scheduled' && <button className="button primary" disabled={!classHasStarted || classHasEnded} title={classHasEnded ? 'This class has ended' : classHasStarted ? 'Open attendance for this class' : 'Attendance opens at the scheduled class start'} onClick={() => changeStatus('Open')}><Check size={15}/> Open attendance</button>}{selectedSession.status === 'Open' && <button className="button secondary" onClick={() => changeStatus('Closed')}><X size={15}/> Close register</button>}{selectedSession.status === 'Closed' && <button className="button secondary" disabled={classHasEnded} title={classHasEnded ? 'This class has ended' : 'Reopen attendance before the scheduled class end'} onClick={() => changeStatus('Open')}><Check size={15}/> Reopen attendance</button>}</>}{role === 'Student' && <div className="student-checkin">{selectedSession.status !== 'Open' ? <span><Clock3 size={15}/> Check-in is {selectedSession.status.toLowerCase()}</span> : ownMark && ownMark.markedBy !== 'System' ? <span><CheckCheck size={15}/> You are marked {ownMark.status.toLowerCase()}</span> : <button className="button primary" disabled={classHasEnded} onClick={selfCheckIn}><Check size={15}/> {selectedSession.geoFence ? 'Verify location & check in' : 'Mark me present'}</button>}</div>}</div>
-        {selectedSession.geoFence && <div className="geofence-notice"><LocateFixed size={15}/> Geofenced check-in enabled · within {selectedSession.geoFence.radiusMeters} m of the class location</div>}
-        {canManageSession && <div className="register-summary"><span><Users size={15}/>{roster.length} approved students</span><span><CheckCheck size={15}/>{selectedSession.marks.length} marked</span><span><Clock3 size={15}/>{Math.max(0, roster.length - selectedSession.marks.length)} not marked</span></div>}
-        {role === 'Student' ? <div className="student-attendance-card"><div className="module-icon"><CheckCheck size={19}/></div><div><b>{ownMark ? `Attendance: ${ownMark.status}` : 'Your attendance'}</b><p>{ownMark ? `Recorded by ${ownMark.markedBy.toLowerCase()} at ${new Date(ownMark.markedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : selectedSession.status === 'Open' ? 'Tap “Mark me present” to record your attendance for this class.' : 'Your check-in will be available when the tutor opens the register.'}</p></div></div> : <div className="attendance-roster"><div className="roster-heading"><h3>Enrolled student register</h3><span>{roster.length} students</span></div>{roster.length ? roster.map((student) => { const entry = selectedSession.marks.find((item) => item.studentId === student.studentId); return <div className="roster-row" key={student.studentId}><div className="roster-avatar">{student.studentName.split(/\s+/).map((word) => word[0]).slice(0, 2).join('')}</div><span className="roster-person"><b>{student.studentName}</b><small>{student.studentId}</small></span>{entry ? <span className={`badge ${entry.status === 'Present' ? 'success' : entry.status === 'Late' ? 'pending' : 'neutral'}`}>{entry.status}</span> : <span className="unmarked">Not marked</span>}{canManageSession && selectedSession.status === 'Open' && <div className="mark-actions">{statusOptions.map((status) => <button key={status} className={`mark-button ${status.toLowerCase()} ${entry?.status === status ? 'active' : ''}`} title={`Mark ${student.studentName} ${status.toLowerCase()}`} onClick={() => mark(student.studentId, student.studentName, status, 'Tutor')}>{status === 'Present' ? <Check size={14}/> : status === 'Late' ? <Clock3 size={14}/> : <X size={14}/>}</button>)}</div>}</div> }) : <div className="attendance-empty compact"><Users size={23}/><b>No approved enrolments</b><p>Students appear after their course registrations are approved for this session and delivery mode.</p></div>}</div>}
-      </> : <div className="attendance-empty"><CheckCheck size={27}/><b>Select a class to view its register</b><p>Attendance records are grouped by class, session, semester, and delivery mode.</p></div>}</section></div>
-    {creating && <div className="attendance-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCreating(false) }}><form className="card attendance-modal" onSubmit={addSession}><div className="card-head"><div><h2>Schedule class</h2><p>Create an attendance register for an enrolled cohort.</p></div><button type="button" className="icon-button" aria-label="Close" onClick={() => setCreating(false)}><X size={18}/></button></div><label>Course<select required value={courseId} onChange={(event) => { const nextId = event.target.value; setCourseId(nextId); const nextCourse = offerings.find((item) => item.id === nextId); if (nextCourse?.studyModes.length) setStudyMode(nextCourse.studyModes[0] as 'On-site' | 'Virtual'); if (canManageAll(role)) setSessionLead(nextCourse?.lecturer ?? '') }}><option value="">Choose a course</option>{offeringsForSemester.map((course) => <option key={course.id} value={course.id}>{course.code} · {course.title} · {course.programme}</option>)}</select></label>{canManageAll(role) && <label>Responsible tutor / lecturer<input required value={sessionLead} onChange={(event) => setSessionLead(event.target.value)} placeholder="Assigned class instructor"/></label>}<div className="attendance-form-grid"><label>Academic session<select value={academicSession} onChange={(event) => setAcademicSession(event.target.value)}>{academicSessions.map((item) => <option key={item}>{item}</option>)}</select></label><label>Semester<select value={semester} onChange={(event) => { const value = event.target.value as CourseOffering['semester']; setSemester(value); const first = courseOptions.find((item) => item.semester === value); setCourseId(first?.id ?? ''); if (canManageAll(role)) setSessionLead(first?.lecturer ?? '') }}>{semesters.map((item) => <option key={item}>{item}</option>)}</select></label><label>Class date<input type="date" required min={today()} value={date} onChange={(event) => setDate(event.target.value)}/></label><label>Delivery mode<select value={studyMode} onChange={(event) => { const mode = event.target.value as 'On-site' | 'Virtual'; setStudyMode(mode); if (mode === 'Virtual') setUseGeofence(false) }} disabled={!activeOffering}>{(activeOffering?.studyModes ?? ['On-site', 'Virtual']).map((mode) => <option key={mode}>{mode}</option>)}</select></label><label>Starts<input type="time" required value={startTime} onChange={(event) => setStartTime(event.target.value)}/></label><label>Ends<input type="time" required value={endTime} onChange={(event) => setEndTime(event.target.value)}/></label></div><label>{studyMode === 'Virtual' ? 'Meeting link or room' : 'Classroom'}<input value={location} onChange={(event) => setLocation(event.target.value)} placeholder={studyMode === 'Virtual' ? 'Paste meeting link' : 'e.g. Science Block, Room 204'}/></label>{studyMode === 'On-site' && <div className="attendance-geofence-config"><label className="attendance-geofence-toggle"><input type="checkbox" checked={useGeofence} onChange={(event) => setUseGeofence(event.target.checked)}/><span><b>Require geofenced check-in</b><small>Students must be within the configured radius to self-mark present.</small></span></label>{useGeofence && <div className="attendance-form-grid"><label>Venue latitude<input type="number" step="any" min="-90" max="90" required value={fenceLatitude} onChange={(event) => setFenceLatitude(event.target.value)} placeholder="e.g. 6.5244"/></label><label>Venue longitude<input type="number" step="any" min="-180" max="180" required value={fenceLongitude} onChange={(event) => setFenceLongitude(event.target.value)} placeholder="e.g. 3.3792"/></label><label>Allowed radius (metres)<input type="number" min="10" max="5000" required value={fenceRadius} onChange={(event) => setFenceRadius(event.target.value)}/></label></div>}</div>}<div className="attendance-modal-foot"><span>{registrations.filter((row) => row.status === 'Approved' && row.courseId === courseId && row.academicSession === academicSession && row.semester === semester && row.studyMode === studyMode).length} approved enrolments</span><button type="button" className="button secondary" onClick={() => setCreating(false)}>Cancel</button><button type="submit" className="button primary"><Plus size={15}/> Schedule class</button></div></form></div>}
-  </div>
+
+  if (loading && !data) return <div className="page"><PageHeading eyebrow="TEACHING & LEARNING" title="Class attendance" description="Loading attendance records…"/></div>
+  if (!data) return <div className="page"><PageHeading eyebrow="TEACHING & LEARNING" title="Class attendance" description="Attendance records could not be loaded." actions={<button className="button secondary" onClick={() => void refresh()}><RefreshCw size={15}/> Retry</button>}/><div className="card attendance-empty"><ShieldAlert/><b>Could not load attendance</b><p>{error || 'Please try again.'}</p></div></div>
+
+  const totals = data.summary
+  return <main className="page attendance-page">
+    <PageHeading eyebrow="TEACHING & LEARNING" title={data.permissions.isStudent ? 'My class attendance' : 'Class attendance'} description={data.permissions.isStudent ? 'Your active classes, attendance registers and personal attendance record.' : 'Manage class registers, student attendance and follow-up across your institution.'} actions={<>{data.permissions.canExport && <button className="button secondary" onClick={exportReport}><Download size={15}/> Export report</button>}{data.permissions.canSchedule && <button className="button primary" onClick={() => setShowSchedule(true)}><Plus size={16}/> Schedule class</button>}</>}/>
+    {error && <div className="attendance-inline-error" role="alert">{error}<button className="button secondary" onClick={() => void refresh()}>Retry</button></div>}
+    <section className="attendance-metrics">
+      <div className="card"><span>{data.permissions.isStudent ? 'Completed classes' : 'Class sessions'}</span><b>{data.permissions.isStudent ? totals.closedClasses : totals.classes}</b><small>{totals.closedClasses} completed</small></div>
+      <div className="card"><span>{data.permissions.isStudent ? 'Open registers' : 'Open registers'}</span><b>{totals.openRegisters}</b><small>{data.permissions.isStudent ? 'Classes accepting check-in' : 'Students can check in now'}</small></div>
+      <div className="card"><span>{data.permissions.isStudent ? 'Classes attended' : 'Attendance entries'}</span><b>{data.permissions.isStudent ? totals.present + totals.late : totals.entries}</b><small>{totals.present} present · {totals.late} late · {totals.absent} absent</small></div>
+      <div className="card"><span>{data.permissions.isStudent ? 'My attendance rate' : 'Attendance rate'}</span><b>{totals.attendanceRate}%</b><small>Across completed registers</small></div>
+    </section>
+
+    {!data.permissions.isStudent && <section className="card attendance-grading-settings"><div><b>Attendance and student follow-up</b><small>Students are flagged after 3 absences, or when attendance falls below 75% after at least 4 completed classes.</small></div><label>Programme<select className="select-small" value={programmeFilter} onChange={(event) => setProgrammeFilter(event.target.value)}><option>All programmes</option>{data.programmes.map((programme) => <option key={programme}>{programme}</option>)}</select></label></section>}
+
+    <section className="attendance-workspace">
+      <div className="card attendance-sessions"><div className="card-head"><div><h2>{data.permissions.isStudent ? 'My active classes' : 'Class registers'}</h2><p>Scheduled and completed classes for your permitted courses.</p></div><button className="button secondary small" onClick={() => void refresh(true)} aria-label="Refresh attendance"><RefreshCw size={14}/></button></div>
+        <div className="attendance-session-list">{visibleSessions.length ? visibleSessions.map((item) => <button key={item.id} className={`attendance-session ${selectedId === item.id ? 'selected' : ''}`} onClick={() => setSelectedId(item.id)}><span className="session-date"><b>{new Date(`${item.date}T00:00:00`).getDate()}</b><small>{new Intl.DateTimeFormat('en', { month: 'short' }).format(new Date(`${item.date}T00:00:00`))}</small></span><span className="session-summary"><b>{item.courseCode} · {item.courseTitle}</b><small>{fmtDate(item.date)} · {item.startTime}–{item.endTime} · {item.location}</small></span><span className={`badge ${item.status === 'Open' ? 'success' : item.status === 'Closed' ? 'neutral' : 'pending'}`}>{item.status}</span></button>) : <div className="attendance-empty compact"><CalendarDays size={25}/><b>No classes found</b><p>{data.permissions.isStudent ? 'Approved course classes will appear here.' : 'Schedule a class to create an attendance register.'}</p></div>}</div>
+      </div>
+
+      <div className="card attendance-register">{selected ? <>
+        <div className="card-head register-head"><div><span className="eyebrow">{selected.programme} · {selected.level} · {selected.semester}</span><h2>{selected.courseCode} · {selected.courseTitle}</h2><p><CalendarDays size={13}/>{fmtDate(selected.date)} · {selected.startTime}–{selected.endTime}<MapPin size={13}/>{selected.location}{selected.geoFence && <span className="badge">Geofenced · {selected.geoFence.radiusMeters}m</span>}</p></div><span className={`badge ${selected.status === 'Open' ? 'success' : selected.status === 'Closed' ? 'neutral' : 'pending'}`}>{selected.status}</span></div>
+        {data.permissions.isStudent ? <div className="student-attendance-card"><span className="module-icon"><CheckCheck size={20}/></span><div><b>Your attendance</b>{selected.myMark ? <p>Marked <strong>{selected.myMark.status}</strong> at {new Date(selected.myMark.markedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</p> : selected.status === 'Open' ? <><p>{selected.geoFence ? 'Location verification is required. Allow location access while checking in and remain within the class geofence.' : 'Your tutor has opened this register. Check in while the class is in progress.'}</p><button className="button primary" disabled={busy} onClick={() => void studentCheckIn(selected)}><MapPin size={15}/>{busy ? 'Checking in…' : 'Mark my attendance'}</button></> : <p>{selected.status === 'Scheduled' ? 'Attendance has not been opened yet.' : 'No check-in was recorded for this completed class.'}</p>}</div></div> : <>
+          <div className="register-controls"><span className="register-summary"><span><Users size={14}/>{selected.marks.length} marked</span><span><Check size={14}/>{selected.present} present</span><span><Clock3 size={14}/>{selected.late} late</span><span>{selected.absent} absent</span></span><div>{selected.canManage && selected.status === 'Scheduled' && <button className="button primary small" disabled={busy} onClick={() => void setSessionStatus(selected, 'open')}>Open register</button>}{selected.canManage && selected.status === 'Open' && <button className="button secondary small" disabled={busy} onClick={() => void setSessionStatus(selected, 'close')}>Close register</button>}</div></div>
+          <div className="attendance-roster"><div className="roster-heading"><h3>Student register</h3><span>{selected.marks.length} registered</span></div>{selected.marks.length ? selected.marks.map((mark) => <div className="roster-row" key={mark.studentRecordId}><span className="roster-avatar">{mark.studentName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><span className="roster-person"><b>{mark.studentName}</b><small>{mark.studentId} · {mark.programme} · {mark.level}</small></span>{selected.canManage && selected.status === 'Open' ? <select aria-label={`Attendance status for ${mark.studentName}`} className="select-small" value={mark.status} disabled={busy} onChange={(event) => void markStudent(selected.id, mark.studentRecordId, event.target.value as AttendanceMarkStatus)}><option disabled>Not marked</option><option>Present</option><option>Late</option><option>Absent</option></select> : <span className={`badge ${mark.status === 'Present' ? 'success' : mark.status === 'Late' ? 'pending' : mark.status === 'Absent' ? 'danger' : 'neutral'}`}>{mark.status}</span>}</div>) : <div className="attendance-empty compact"><Users size={24}/><b>No eligible students</b><p>Only students with approved registrations in this course and delivery mode appear in the register.</p></div>}</div>
+        </>}
+      </> : <div className="attendance-empty"><CalendarDays size={30}/><b>Select a class register</b><p>Choose a class to see its schedule, check-in status or student register.</p></div>}</div>
+    </section>
+
+    {!data.permissions.isStudent && <section className="card attendance-report"><div className="card-head"><div><h2>Student attendance analytics</h2><p>Attendance totals for completed classes. Students below the threshold need follow-up.</p></div></div><div className="attendance-report-table-wrap"><table className="data-table"><thead><tr><th>Student</th><th>Course</th><th>Programme</th><th>Classes</th><th>Attended</th><th>Absent</th><th>Rate</th><th>Follow-up</th></tr></thead><tbody>{data.reports.map((row, index) => <tr key={`${row.studentId}-${row.title}-${index}`}><td><Link to={`/students/${encodeURIComponent(row.studentId)}`}>{row.studentName}</Link><small className="table-secondary">{row.studentId}</small></td><td>{row.title}</td><td>{row.programme}</td><td>{row.classes}</td><td>{row.attended}</td><td>{row.absent}</td><td>{row.rate}%</td><td>{row.flagged ? <span className="badge danger">Follow up</span> : <span className="badge success">On track</span>}</td></tr>)}</tbody></table>{data.reports.length === 0 && <div className="attendance-empty compact"><CheckCheck size={24}/><b>No completed attendance yet</b><p>Close a register to generate class attendance analytics.</p></div>}</div></section>}
+
+    {showSchedule && <div className="attendance-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeModal() }}><form ref={scheduleDialogRef} role="dialog" aria-modal="true" aria-labelledby="attendance-schedule-title" tabIndex={-1} className="card attendance-modal" onSubmit={(event) => void schedule(event)}><div className="card-head"><div><h2 id="attendance-schedule-title">Schedule class</h2><p>Create a class register for an active course offering.</p></div><button type="button" className="icon-button" aria-label="Close" onClick={closeModal}><X size={18}/></button></div><label>Course offering<select required value={form.offeringId} onChange={(event) => { const selectedOffering = data.offerings.find((item) => item.id === event.target.value); setForm({ ...form, offeringId: event.target.value, studyMode: selectedOffering?.studyModes[0] ?? 'On-site' }) }}><option value="">Select course</option>{data.offerings.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.title} — {item.programme}, {item.level}</option>)}</select></label>{data.offerings.length === 0 && <small>No active course offerings are available to schedule.</small>}<div className="attendance-form-grid"><label>Class date<input type="date" required min={dateToday()} value={form.classDate} onChange={(event) => setForm({ ...form, classDate: event.target.value })}/></label><label>Delivery mode<select value={form.studyMode} onChange={(event) => setForm({ ...form, studyMode: event.target.value, useFence: event.target.value === 'On-site' })}>{(data.offerings.find((item) => item.id === form.offeringId)?.studyModes ?? ['On-site', 'Virtual']).map((mode) => <option key={mode}>{mode}</option>)}</select></label><label>Starts<input type="time" required value={form.startTime} onChange={(event) => setForm({ ...form, startTime: event.target.value })}/></label><label>Ends<input type="time" required value={form.endTime} onChange={(event) => setForm({ ...form, endTime: event.target.value })}/></label></div><label>Class location<input required maxLength={240} placeholder="e.g. Main Hall, Room 204" value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })}/></label>{form.studyMode === 'On-site' && <div className="attendance-geofence-config"><label className="attendance-geofence-toggle"><input type="checkbox" checked={form.useFence} onChange={(event) => setForm({ ...form, useFence: event.target.checked })}/><span><b>Require location check-in</b><small>Students outside the class boundary cannot mark attendance.</small></span></label>{form.useFence && <><div className="attendance-form-grid"><label>Latitude<input type="number" required step="any" min="-90" max="90" placeholder="6.5244" value={form.latitude} onChange={(event) => setForm({ ...form, latitude: event.target.value })}/></label><label>Longitude<input type="number" required step="any" min="-180" max="180" placeholder="3.3792" value={form.longitude} onChange={(event) => setForm({ ...form, longitude: event.target.value })}/></label></div><label>Boundary radius (metres)<input type="number" required min="20" max="5000" step="1" value={form.radius} onChange={(event) => setForm({ ...form, radius: event.target.value })}/></label><small>Enter the location coordinates of the class venue. Coordinates are verified by the server when students check in.</small></>}</div>}<div className="attendance-modal-foot"><span>Only approved students in this course and mode can mark attendance.</span><button type="button" className="button secondary" disabled={busy} onClick={closeModal}>Cancel</button><button className="button primary" disabled={busy || !form.offeringId}>{busy ? 'Scheduling…' : 'Schedule class'}</button></div></form></div>}
+  </main>
 }

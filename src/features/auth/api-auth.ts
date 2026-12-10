@@ -44,7 +44,7 @@ function invalidateResponseCache(path: string) {
     invalidatedPrefixes.add('/grading')
     invalidatedPrefixes.add('/reports')
   }
-  if (['/finance', '/students', '/admissions', '/registration', '/grading', '/calendar'].includes(resourcePrefix)) invalidatedPrefixes.add('/reports')
+  if (['/finance', '/students', '/admissions', '/registration', '/grading', '/calendar', '/attendance', '/deferments', '/counselling', '/library', '/communication', '/announcements'].includes(resourcePrefix)) invalidatedPrefixes.add('/reports')
   if (resourcePrefix === '/students') invalidatedPrefixes.add('/finance')
   for (const [key, entry] of responseCache) {
     if ([...invalidatedPrefixes].some((prefix) => entry.pathname === prefix || entry.pathname.startsWith(`${prefix}/`))) responseCache.delete(key)
