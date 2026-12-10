@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowRight, ArrowUpRight, BadgeCheck, BookOpen, Building2, CalendarDays, Check, ClipboardList, CreditCard, FileCheck2, FlaskConical, GraduationCap, Library, MessageCircle, ShieldCheck, Users, Wallet } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, BadgeCheck, BookOpen, CalendarDays, Check, ClipboardList, CreditCard, FileCheck2, FlaskConical, GraduationCap, Library, MessageCircle, ShieldCheck, Users, Wallet } from 'lucide-react'
 import { transactions } from '@/mocks/data'
 import type { Role } from '@/types'
 import { PageHeading } from '@/shared/PageHeading'
@@ -91,11 +91,11 @@ const operationsProfiles: Partial<Record<Role, OperationsProfile>> = {
     spotlightTitle: 'Registration window', spotlight: 'Course registration closes today at 5:00 PM. Prioritize submitted plans with prerequisite exceptions.',
   },
   'HR Officer': {
-    eyebrow: 'PEOPLE OPERATIONS', title: 'HR dashboard', description: 'Staffing, leave requests and recruitment tasks across the university.',
-    metrics: [{ label: 'Staff members', value: '1,284', note: 'across 8 faculties', tone: 'blue', icon: <Users size={16}/> }, { label: 'Leave requests', value: '18', note: 'awaiting review', tone: 'amber', icon: <CalendarDays size={16}/> }, { label: 'Open positions', value: '6', note: 'active recruitment', tone: 'purple', icon: <Building2 size={16}/> }],
-    queueTitle: 'People operations queue', items: [{ title: 'Leave requests', detail: 'Review requests and coverage plans', count: '18', path: '/hr' }, { title: 'Recruitment shortlist', detail: 'Six active roles need review', count: '6', path: '/hr' }, { title: 'Staffing report', detail: 'Headcount by department', count: '1', path: '/reports' }],
-    links: [{ label: 'Staff workspace', description: 'Directory, leave and recruitment', path: '/hr', icon: <Users size={17}/> }, { label: 'Announcements', description: 'Review institution notices', path: '/communication', icon: <MessageCircle size={17}/> }, { label: 'Workforce reports', description: 'Headcount and staffing trends', path: '/reports', icon: <FileCheck2 size={17}/> }],
-    spotlightTitle: 'Upcoming review', spotlight: 'The monthly staffing and leave summary is ready for review before the next leadership meeting.',
+    eyebrow: 'PEOPLE OPERATIONS', title: 'HR dashboard', description: 'Open the connected Cephas HR system for workforce operations.',
+    metrics: [{ label: 'Human resources', value: 'Connected', note: 'Cephas HR workspace', tone: 'blue', icon: <Users size={16}/> }],
+    queueTitle: 'Human resources workspace', items: [{ title: 'Open Cephas HR', detail: 'Staff records, leave, payroll and recruitment', count: 'Open', path: '/hr' }],
+    links: [{ label: 'Cephas HR workspace', description: 'Manage staff and people operations', path: '/hr', icon: <Users size={17}/> }, { label: 'Announcements', description: 'Review institution notices', path: '/communication', icon: <MessageCircle size={17}/> }],
+    spotlightTitle: 'Connected HR system', spotlight: 'Staff records and human resources workflows are managed in Cephas HR.',
   },
   Librarian: {
     eyebrow: 'LIBRARY SERVICES', title: 'Library dashboard', description: 'Monitor loans, catalogue activity and access to learning resources.',
