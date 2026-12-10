@@ -1,0 +1,19 @@
+.notification-wrap{position:relative}
+.notification-wrap .notification-pop{top:43px;right:0;width:min(340px,calc(100vw - 24px));max-height:min(72vh,520px);display:flex;flex-direction:column;overflow:hidden;padding:0;border-radius:12px}
+.notification-pop-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 13px;border-bottom:1px solid var(--border)}
+.notification-pop-head b{display:block;font-size:13px;font-weight:700;color:var(--ink)}
+.notification-pop-head p{margin:5px 0 0;font-size:11px;line-height:1.4;color:var(--muted)}
+.notification-count{display:grid;min-width:24px;height:24px;place-items:center;padding:0 6px;border-radius:999px;background:#edf2ff;color:#4169e1;font-size:10px;font-weight:700}
+.notification-list{min-height:0;overflow-y:auto;padding:2px 18px}
+.notification-pop .notice-row{display:flex;width:100%;flex-direction:column;align-items:flex-start;gap:5px;padding:12px 1px;border:0;border-bottom:1px solid var(--border);background:transparent;color:var(--ink);text-align:left;white-space:normal}
+.notification-pop .notice-row:hover{background:var(--bg)}
+.notification-pop .notice-row b{max-width:100%;font-size:12px;line-height:1.45;font-weight:650;overflow-wrap:anywhere}
+.notification-pop .notice-row span,.notification-pop .notice-row time{font-size:10px;line-height:1.4;color:var(--muted)}
+.notification-empty{padding:22px 2px;color:var(--muted);font-size:11px;text-align:center}
+.notification-pop-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-top:1px solid var(--border);background:var(--surface)}
+.notification-pop-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;border-radius:7px;padding:0 9px;font-size:11px;font-weight:600}
+.notification-view-all{border:0;background:#4169e1;color:#fff}
+.notification-view-all:hover{background:#3458cb}
+.notification-close{border:1px solid var(--border);background:var(--surface);color:var(--muted)}
+.notification-close:hover{color:var(--ink);background:var(--bg)}
+@media(max-width:520px){.notification-wrap .notification-pop{right:-52px;max-height:70vh}.notification-pop-head{padding:14px 15px 11px}.notification-list{padding:2px 15px}.notification-pop-actions{padding:10px 12px}}
