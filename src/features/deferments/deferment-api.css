@@ -1,0 +1,4 @@
+.deferment-load-error{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #fecaca;border-radius:9px;background:#fff7f7;color:#b91c1c;font-size:12px}
+.deferment-load-error .button{flex:none}
+.deferment-permission-note{margin:0;padding:10px 12px;border-radius:8px;background:var(--bg);color:var(--muted);font-size:11px}
+@media(max-width:600px){.deferment-load-error{align-items:flex-start;flex-direction:column}}

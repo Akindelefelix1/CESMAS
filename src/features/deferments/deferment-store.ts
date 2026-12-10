@@ -15,18 +15,3 @@ export type DefermentRequest = {
   reviewedBy?: string
   adminNote?: string
 }
-
-export const defermentStorageKey = 'cesmas.deferment-requests.v1'
-
-export function getDefermentRequests(): DefermentRequest[] {
-  try {
-    const saved = localStorage.getItem(defermentStorageKey)
-    if (!saved) return []
-    const parsed: unknown = JSON.parse(saved)
-    return Array.isArray(parsed) ? parsed as DefermentRequest[] : []
-  } catch { return [] }
-}
-
-export function saveDefermentRequests(requests: DefermentRequest[]): void {
-  localStorage.setItem(defermentStorageKey, JSON.stringify(requests))
-}
