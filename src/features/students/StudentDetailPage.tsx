@@ -3,6 +3,7 @@ import { ArrowLeft, BookOpen, CreditCard, Mail, MapPin, Phone, ShieldCheck, Tras
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeading } from '@/shared/PageHeading'
+import { useConfirmDialog } from '@/shared/ConfirmDialog'
 import { loadStudent, removeStudent, saveStudent, type StudentRecord } from './students-api'
 import './student-detail.css'
 import type { Role } from '@/types'
@@ -21,6 +22,7 @@ export default function StudentDetailPage({ canManage = false }: { role?: Role; 
   const [statusValue, setStatusValue] = useState<StudentRecord['status']>('Pending')
   const [savingStatus, setSavingStatus] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const { confirm, dialog: confirmDialog } = useConfirmDialog()
 
   useEffect(() => {
     let active = true
@@ -47,14 +49,14 @@ export default function StudentDetailPage({ canManage = false }: { role?: Role; 
     finally { setSavingStatus(false) }
   }
   const deleteProfile = async () => {
-    if (!window.confirm(`Delete ${student.name}'s student record? This cannot be undone.`)) return
+    if (!await confirm({ title: 'Delete student record?', description: `Delete ${student.name}'s student record? This action cannot be undone.`, confirmLabel: 'Delete student', destructive: true })) return
     setDeleting(true)
     try { await removeStudent(student.id); toast.success('Student record deleted.'); navigate('/students', { replace: true }) }
     catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Could not delete student record.') }
     finally { setDeleting(false) }
   }
 
-  return <div className="page student-detail-page">
+  return <div className="page student-detail-page">{confirmDialog}
     <PageHeading eyebrow="STUDENT PROFILE" title={student.name} description="Student identity, academic standing and account information." actions={<>{canManage && <button className="button secondary student-delete-button" onClick={() => void deleteProfile()} disabled={deleting}><Trash2 size={15}/>{deleting ? 'Deleting…' : 'Delete student'}</button>}<button className="button secondary" onClick={() => navigate('/students')}><ArrowLeft size={15}/> Student directory</button></>}/>
     <section className="student-profile-banner card"><div className="student-profile-identity"><div className="student-profile-avatar" aria-hidden="true">{initials}</div><div><span className="student-id-label">STUDENT ID</span><h2>{student.id}</h2><div className="student-profile-meta"><span><BookOpen size={14}/>{student.programme}</span><span>{student.level}</span></div></div></div><div className="student-profile-status"><span className={`badge ${statusClass}`}>{student.status}</span>{canManage && <div className="student-status-actions"><label className="sr-only" htmlFor="student-status">Student status</label><select id="student-status" className="select-small" value={statusValue} onChange={(event) => setStatusValue(event.target.value as StudentRecord['status'])}><option>Pending</option><option>Active</option><option>On leave</option></select><button className="button secondary small" onClick={() => void updateStatus()} disabled={savingStatus || statusValue === student.status}>{savingStatus ? 'Saving…' : 'Update status'}</button></div>}</div></section>
     <section className="student-detail-stats" aria-label="Academic and account summary"><div className="student-stat card"><span>Current GPA</span><strong>{display(student.gpa)}</strong><small>Academic standing</small></div><div className="student-stat card"><span>Completed credits</span><strong>{student.completedCredits === null ? 'Not recorded' : `${student.completedCredits} credits`}</strong><small>Degree progress</small></div><div className="student-stat card"><span>Outstanding balance</span><strong className={student.balance ? 'student-balance-due' : ''}>{balance}</strong><small>{student.balance === null ? 'Not recorded' : student.balance ? 'Payment required' : 'No balance due'}</small></div><div className="student-stat card"><span>Entry session</span><strong>{display(student.entrySession)}</strong><small>Academic record</small></div></section>

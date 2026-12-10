@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { roles as availableRoles } from '@/mocks/data'
 import type { Role } from '@/types'
 import { PageHeading } from '@/shared/PageHeading'
+import { useConfirmDialog } from '@/shared/ConfirmDialog'
 import { useDialogAccessibility } from '@/lib/useDialogAccessibility'
 import { inviteInstitutionMember, loadInstitutionDirectory, resendInstitutionInvitation, updateInstitutionMember, type InstitutionInvitation } from '@/features/auth/institution-members'
 import { loadRolePermissions, saveRolePermissions } from './role-permissions-api'
@@ -24,6 +25,7 @@ const initialAudit = [
 ]
 
 export default function AdministrationPage() {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const navigate = useNavigate()
   const signedIn = Boolean(getApiAuth())
   const pageSize = 5
@@ -115,7 +117,7 @@ export default function AdministrationPage() {
     finally { setRoleSaving(false) }
   }
   const removeRole = async (item: ManagedRole) => {
-    if (!item.id || !window.confirm(`Delete the “${item.name}” role? Members must be reassigned first; any pending invitations for this role will be cancelled.`)) return
+    if (!item.id || !await confirm({ title: 'Delete institution role?', description: `Delete the “${item.name}” role? Members must be reassigned first; any pending invitations for this role will be cancelled.`, confirmLabel: 'Delete role', destructive: true })) return
     try { await deleteInstitutionRole(item.id); setManagedRoles(await loadInstitutionRoles()); toast.success('Role deleted') }
     catch (error) { toast.error(error instanceof Error ? error.message : 'Could not delete role.') }
   }
@@ -146,7 +148,7 @@ export default function AdministrationPage() {
 
   if (!signedIn) return <div className="page"><PageHeading eyebrow="PLATFORM" title="Administration" description="Manage institution members and role access."/><section className="card admin-panel"><div className="admin-section-head"><div><div className="admin-icon"><ShieldCheck size={18}/></div><h2>Sign in to manage access</h2><p>Your institution session has expired or is not available in this browser tab. Sign in again to manage users and roles.</p></div></div><button className="button primary" onClick={() => navigate('/institution/login',{state:{from:'/administration'}})}>Sign in to institution</button></section></div>
 
-  return <div className="page">
+  return <div className="page">{confirmDialog}
     <PageHeading eyebrow="PLATFORM" title="Administration" description="Manage institution members, role definitions, access, settings and administrative activity." actions={tab === 'Users' ? <button className="button primary" onClick={() => setAddOpen(true)}><Plus size={16}/> Add user</button> : tab === 'Roles' ? <button className="button primary" onClick={openCreateRole}><Plus size={16}/> Add role</button> : tab === 'Audit log' ? <button className="button secondary" onClick={exportAudit}><Download size={15}/> Export log</button> : undefined} />
     <div className="admin-tabs" role="tablist" aria-label="Administration sections">{(['Users', 'Roles', 'Roles & permissions', 'Settings', 'Audit log'] as const).map((item) => <button key={item} role="tab" aria-selected={tab === item} className={tab === item ? 'active' : ''} onClick={() => { setTab(item); setQuery(''); setPage(1) }}>{item}</button>)}</div>
 

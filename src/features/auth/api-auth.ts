@@ -8,6 +8,12 @@ const storageKey = 'cesmas.auth.v1'
 const sessionStorageKey = 'cesmas.auth.session.v1'
 const responseCache = new Map<string, { response: Response; expiresAt: number; pathname: string }>()
 const maxCachedResponses = 160
+let activeMutations = 0
+
+function setMutationProgress(delta: 1 | -1) {
+  activeMutations = Math.max(0, activeMutations + delta)
+  window.dispatchEvent(new CustomEvent('cesmas:mutation-state', { detail: { active: activeMutations > 0 } }))
+}
 
 function requestCacheKey(userId: string, path: string) { return `${userId}:${path}` }
 
@@ -96,6 +102,9 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
     if (cached && cached.expiresAt > Date.now()) return cached.response.clone()
     if (cached) responseCache.delete(cacheKey)
   }
+  const isMutation = method !== 'GET'
+  if (isMutation) setMutationProgress(1)
+  try {
   const send = (token: string) => fetchApi(path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init.headers, Authorization: `Bearer ${token}` },
@@ -127,6 +136,9 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
     invalidateResponseCache(path)
   }
   return response
+  } finally {
+    if (isMutation) setMutationProgress(-1)
+  }
 }
 
 export async function getApiProfile(): Promise<ApiProfile> {

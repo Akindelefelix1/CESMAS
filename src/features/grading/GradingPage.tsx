@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, BookOpen, Check, Edit2, Plus, Power, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { useConfirmDialog } from '@/shared/ConfirmDialog'
 import type { Role } from '@/types'
 import { type GradingCategory, type GradingCriterion, type GradingScheme } from './grading-store'
 import { deleteGradingScheme, loadGradingDashboard, saveApprovalPolicy as persistApprovalPolicy, saveGradingScheme, setGradingSchemeActive, type GradingDashboard } from './grading-api'
@@ -18,6 +19,7 @@ const makeCriteria = (): GradingCriterion[] => [
 ]
 
 export default function GradingPage({ role, actorName = role }: { role: Role; actorName?: string }) {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const [data, setData] = useState<GradingDashboard | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -54,12 +56,12 @@ export default function GradingPage({ role, actorName = role }: { role: Role; ac
     finally { setBusy(false) }
   }
   const toggleActive = async (scheme: GradingScheme) => { try { setData(await setGradingSchemeActive(scheme.id, !scheme.active)); toast.success(scheme.active ? 'Grading scheme deactivated' : 'Grading scheme activated') } catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Could not update grading scheme.') } }
-  const remove = async (scheme: GradingScheme) => { if (!window.confirm(`Delete the ${scheme.name} grading scheme?`)) return; try { await deleteGradingScheme(scheme.id); setData((current) => current ? { ...current, schemes: current.schemes.filter((item) => item.id !== scheme.id) } : current); if (editingId === scheme.id) reset(); toast.success('Grading scheme deleted') } catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Could not delete grading scheme.') } }
+  const remove = async (scheme: GradingScheme) => { if (!await confirm({ title: 'Delete grading scheme?', description: `Delete the ${scheme.name} grading scheme? This action cannot be undone.`, confirmLabel: 'Delete scheme', destructive: true })) return; try { await deleteGradingScheme(scheme.id); setData((current) => current ? { ...current, schemes: current.schemes.filter((item) => item.id !== scheme.id) } : current); if (editingId === scheme.id) reset(); toast.success('Grading scheme deleted') } catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Could not delete grading scheme.') } }
   const savePolicy = async () => { if (!canManage || !approvalPolicy.length) { toast.error('Choose at least one approval stage.'); return } try { await persistApprovalPolicy(approvalPolicy); toast.success('Result approval process saved') } catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Could not save approval process.') } }
   const movePolicy = (index: number, delta: -1 | 1) => setApprovalPolicy((current) => { const target = index + delta; if (target < 0 || target >= current.length) return current; const next = [...current]; [next[index], next[target]] = [next[target]!, next[index]!]; return next })
   const addCriterion = () => setCriteria((current) => [...current, { id: `criterion-${crypto.randomUUID()}`, name: '', category: 'other', weight: 0 }])
 
-  return <div className="page grading-page">
+  return <div className="page grading-page">{confirmDialog}
     <div className="page-heading"><div><div className="eyebrow">ACADEMIC SERVICES</div><h1>Grading system</h1><p>{canManage ? 'Set course assessment weights and the approval path for releasing results.' : 'Review active grading criteria and the result approval path.'}</p></div>{canManage && <button className="button primary" onClick={() => { reset(); document.getElementById('grading-editor')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}><Plus size={15}/> New grading scheme</button>}</div>
     {loading ? <section className="card grading-state">Loading grading settings…</section> : error ? <section className="card grading-state grading-error"><b>Could not load grading system</b><span>{error}</span><button className="button secondary" onClick={() => { setLoading(true); void refresh() }}>Try again</button></section> : <>
       <section className="card grading-explainer"><span className="grading-explainer-icon"><BookOpen size={19}/></span><div><b>Clear weights. Consistent results.</b><p>Criteria weights must add up to 100%. A scheme is selected by academic session and programme.</p></div><strong>{schemes.filter((item) => item.active).length} active</strong></section>

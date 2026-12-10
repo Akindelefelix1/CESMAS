@@ -4,6 +4,7 @@ import { ArrowRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, Download, E
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeading } from '@/shared/PageHeading'
+import { useConfirmDialog } from '@/shared/ConfirmDialog'
 import { deleteSavedReport, generateSavedReport, getSavedReport, loadReportAnalytics, loadReportAreas, loadReportSessions, loadSavedReports, type ReportAnalytics, type ReportArea, type ReportAreaOption, type ReportPermissions, type SavedReport, type SavedReportSummary } from './reports-api'
 import './report-detail.css'
 
@@ -28,6 +29,7 @@ function downloadSnapshot(report: Pick<SavedReport, 'id' | 'name' | 'area' | 'ac
 }
 
 export default function ReportsPage() {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const pageSize = 20
   const navigate = useNavigate()
   const [area, setArea] = useState<ReportArea>('Enrolment')
@@ -111,7 +113,7 @@ export default function ReportsPage() {
   }
   const remove = async (report: SavedReportSummary) => {
     if (!permissions.canDelete) return
-    if (!window.confirm(`Delete “${report.name}”? This cannot be undone.`)) return
+    if (!await confirm({ title: 'Delete saved report?', description: `Delete “${report.name}”? This action cannot be undone.`, confirmLabel: 'Delete report', destructive: true })) return
     try { await deleteSavedReport(report.id); toast.success('Saved report deleted.'); await refreshSaved(page, query) }
     catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Could not delete saved report.') }
   }
@@ -124,7 +126,7 @@ export default function ReportsPage() {
   const currency = analytics?.metrics.find((metric) => metric.label === 'Collected')?.value ?? ''
   const chartCurrency = area === 'Finance' ? currencyCode(currency) : ''
 
-  return <div className="page reports-page">
+  return <div className="page reports-page">{confirmDialog}
     <PageHeading eyebrow="INSTITUTION" title="Reports & analytics" description="Explore live institutional data and generate reports for academic, financial, admissions and service activity." actions={<><button className="button secondary" disabled={!analytics?.available || !permissions.canExport} onClick={exportCurrent}><Download size={15}/> Export report</button><button className="button primary" disabled={!analytics?.available || !permissions.canCreate || generating || loading} onClick={() => void generate()}><Play size={15}/>{generating ? 'Generating…' : 'Generate report'}</button></>}/>
     {error && <div className="report-error" role="alert">{error}<button className="text-link" onClick={() => window.location.reload()}>Reload reports <ArrowRight size={14}/></button></div>}
     <section className="report-toolbar" aria-busy={loading}>

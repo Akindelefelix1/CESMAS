@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { BookOpen, Building2, GraduationCap, Layers3, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeading } from '@/shared/PageHeading'
+import { useConfirmDialog } from '@/shared/ConfirmDialog'
 import { useDialogAccessibility } from '@/lib/useDialogAccessibility'
 import type { Role } from '@/types'
 import { academicStructureStorageKey, getAcademicStructure, loadAcademicStructure, persistAcademicStructure, type AcademicDepartment, type AcademicProgramme, type AcademicStructureData, type AcademicUnit } from './academic-structure'
@@ -13,6 +14,7 @@ type RecordKind = 'unit' | 'department' | 'programme'
 type AcademicRecord = AcademicUnit | AcademicDepartment | AcademicProgramme
 
 export default function AcademicStructurePage({ canManage = true, role }: { canManage?: boolean; role?: Role; actorName?: string }) {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const [structure, setStructure] = useState<AcademicStructureData>(getAcademicStructure)
   const [assignments, setAssignments] = useState<TutorAssignment[]>([])
   const [loading, setLoading] = useState(true)
@@ -240,11 +242,13 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
 
   async function removeAssignment(userIdToRemove?: string) {
     if (loading || loadError || saving) return
+    const target = assignments.find((item) => item.tutorUserId === userIdToRemove)
+    if (!target || !await confirm({ title: 'Remove tutor assignment?', description: `Remove ${target.tutorName} and their programme access?`, confirmLabel: 'Remove assignment', destructive: true })) return
     setSaving(true)
     try {
       const next = assignments.filter((item) => item.tutorUserId !== userIdToRemove)
       const saved = await persistAcademicStructure({ ...structure, tutorAssignments: next })
-      setStructure(saved); setAssignments(saved.tutorAssignments); toast.success('Tutor assignment removed.')
+      setStructure(saved); setAssignments(saved.tutorAssignments); toast.success('Tutor assignment removed.', { action: { label: 'Undo', onClick: () => { const current = getAcademicStructure().tutorAssignments; if (current.some((item) => item.tutorUserId === target.tutorUserId)) return; void persistAcademicStructure({ ...getAcademicStructure(), tutorAssignments: [...current, target] }).then((restored) => { setStructure(restored); setAssignments(restored.tutorAssignments); toast.success('Tutor assignment restored') }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : 'Could not restore tutor assignment.')) } } })
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not remove assignment.') }
     finally { setSaving(false) }
   }
@@ -257,7 +261,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     finally { setInvitingTutor(false) }
   }
 
-  return <div className="page academic-structure-page">
+  return <div className="page academic-structure-page">{confirmDialog}
     <PageHeading eyebrow="ACADEMIC SERVICES" title="Academic structure" description={canManage ? 'Organize your faculties, departments and programmes in one clear hierarchy.' : 'View the institution’s organizational units, departments and programmes.'} actions={canManage ? <button className="button primary" onClick={() => openDialog('unit')} disabled={loading || Boolean(loadError)}><Plus size={15}/> Add organizational unit</button> : undefined}/>
     {loading && <div className="academic-page-state" role="status">Loading academic structure…</div>}
     {loadError && <div className="academic-page-state error" role="alert"><span>{loadError}</span><button className="button secondary small" onClick={() => { setLoading(true); setLoadError(''); loadAcademicStructure().then((data) => { setStructure(data); setAssignments(data.tutorAssignments) }).catch((error: unknown) => setLoadError(error instanceof Error ? error.message : 'Could not load academic structure.')).finally(() => setLoading(false)) }}>Retry</button></div>}

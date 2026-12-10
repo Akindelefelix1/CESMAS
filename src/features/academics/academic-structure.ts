@@ -4,13 +4,14 @@ export type AcademicUnit = { id: string; name: string; type: string; parentUnitI
 export type AcademicDepartment = { id: string; name: string; unitId?: string }
 export type AcademicProgramme = { id: string; name: string; departmentId?: string; unitId?: string }
 export type AcademicStructure = { units: AcademicUnit[]; departments: AcademicDepartment[]; programmes: AcademicProgramme[] }
-export type AcademicStructureData = AcademicStructure & { tutorAssignments: ({ tutorUserId?: string; tutorName: string; programmes: string[]; fixedLectureTimes?: { id: string; title: string; programme: string; cohort: string; day: string; startTime: string; endTime: string; location: string }[] })[] }
+export type TeachingOptions = { lectureTitles: string[]; cohorts: string[]; locations: string[] }
+export type AcademicStructureData = AcademicStructure & { tutorAssignments: ({ tutorUserId?: string; tutorName: string; programmes: string[]; fixedLectureTimes?: { id: string; title: string; programme: string; cohort: string; day: string; startTime: string; endTime: string; location: string }[] })[]; teachingOptions: TeachingOptions }
 
 export const academicStructureStorageKey = 'cesmas.academic-structure.v1'
 export const academicStructureChangedEvent = 'cesmas-academic-structure-change'
 const tutorAssignmentsKey = 'cesmas.tutor-assignments.v1'
 const emptyStructure: AcademicStructure = { units: [], departments: [], programmes: [] }
-const emptyData: AcademicStructureData = { ...emptyStructure, tutorAssignments: [] }
+const emptyData: AcademicStructureData = { ...emptyStructure, tutorAssignments: [], teachingOptions: { lectureTitles: [], cohorts: [], locations: [] } }
 
 function normalizeStructure(value: unknown): AcademicStructureData {
   if (!value || typeof value !== 'object') return emptyData
@@ -20,6 +21,7 @@ function normalizeStructure(value: unknown): AcademicStructureData {
     departments: Array.isArray(data.departments) ? data.departments : [],
     programmes: Array.isArray(data.programmes) ? data.programmes : [],
     tutorAssignments: Array.isArray(data.tutorAssignments) ? data.tutorAssignments : [],
+    teachingOptions: data.teachingOptions && typeof data.teachingOptions === 'object' ? data.teachingOptions : emptyData.teachingOptions,
   }
 }
 
