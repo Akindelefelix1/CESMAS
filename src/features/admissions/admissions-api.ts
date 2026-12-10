@@ -21,6 +21,7 @@ export type AdmissionDashboard = {
   applications: AdmissionApplication[]
   programmes: string[]
 }
+export type AdmissionSummary = { session: string | null; applications: number; awaitingReview: number }
 export type PublicAdmissionCycle = ApplicationCycle & { isOpen: boolean; institutionName: string }
 export type PublicApplicationPaymentStatus = Pick<AdmissionApplication, 'id' | 'status' | 'feeStatus' | 'feeAmount' | 'currency'>
 
@@ -35,6 +36,11 @@ async function read<T>(response: Response, fallback: string): Promise<T> {
 
 export async function loadAdmissionDashboard(): Promise<AdmissionDashboard> {
   return read(await authenticatedRequest('/admissions'), 'Could not load admissions')
+}
+
+export async function loadAdmissionSummary(session: string): Promise<AdmissionSummary> {
+  const params = new URLSearchParams({ session })
+  return read(await authenticatedRequest(`/admissions/summary?${params}`), 'Could not load admission summary')
 }
 
 export async function loadAdmissionReviewCount(): Promise<number> {

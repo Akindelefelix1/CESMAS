@@ -17,6 +17,8 @@ function cacheDuration(path: string): number {
   if (pathname.startsWith('/announcements')) return 10_000
   if (pathname.includes('/search') || pathname.includes('/pending-count')) return 10_000
   if (pathname.endsWith('/academic-structure') || pathname.endsWith('/institution-roles')) return 5 * 60_000
+  if (pathname === '/reports/analytics' || pathname === '/admissions/summary') return 5 * 60_000
+  if (pathname === '/finance' || pathname === '/admissions') return 30_000
   if (pathname.includes('/role-permissions') || pathname.includes('/access-policy')) return 60_000
   return 60_000
 }
@@ -34,7 +36,10 @@ function invalidateResponseCache(path: string) {
     invalidatedPrefixes.add('/students')
     invalidatedPrefixes.add('/registration')
     invalidatedPrefixes.add('/grading')
+    invalidatedPrefixes.add('/reports')
   }
+  if (['/finance', '/students', '/admissions', '/registration', '/grading', '/calendar'].includes(resourcePrefix)) invalidatedPrefixes.add('/reports')
+  if (resourcePrefix === '/students') invalidatedPrefixes.add('/finance')
   for (const [key, entry] of responseCache) {
     if ([...invalidatedPrefixes].some((prefix) => entry.pathname === prefix || entry.pathname.startsWith(`${prefix}/`))) responseCache.delete(key)
   }
@@ -109,8 +114,10 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
       throw new Error('Your session expired. Sign in again to continue.')
     }
   }
-  if (method === 'GET' && response.ok && response.headers.get('cache-control')?.toLowerCase().includes('no-store') !== true) {
-    responseCache.set(cacheKey, { response: response.clone(), expiresAt: Date.now() + cacheDuration(path), pathname })
+  if (method === 'GET' && response.ok) {
+    const serverTtl = Number(response.headers.get('x-cesmas-cache-ttl'))
+    const allowMemoryCache = response.headers.get('cache-control')?.toLowerCase().includes('no-store') !== true || Number.isFinite(serverTtl) && serverTtl > 0
+    if (allowMemoryCache) responseCache.set(cacheKey, { response: response.clone(), expiresAt: Date.now() + Math.min(Number.isFinite(serverTtl) && serverTtl > 0 ? serverTtl * 1000 : cacheDuration(path), 5 * 60_000), pathname })
     while (responseCache.size > maxCachedResponses) {
       const oldest = responseCache.keys().next().value
       if (oldest === undefined) break
