@@ -6,7 +6,7 @@ export type OfficeHourSlot = {
   location: string; mode: 'In person' | 'Online'; meetingLink: string | null; status: 'Available' | 'Booked' | 'Cancelled'; updatedAt: string
   booking?: { studentId: string; studentName: string; note: string; bookedAt: string; isMine: boolean }
 }
-export type OfficeHoursDashboard = { staff: OfficeHourStaff[]; slots: OfficeHourSlot[]; permissions: { canManage: boolean; canBook: boolean; canAssignStaff: boolean; currentStaffId: string; isStudent: boolean }; summary: { staff: number; open: number; bookings: number } }
+export type OfficeHoursDashboard = { staff: OfficeHourStaff[]; slots: OfficeHourSlot[]; total: number; page: number; pageSize: number; totalPages: number; permissions: { canManage: boolean; canBook: boolean; canAssignStaff: boolean; currentStaffId: string; isStudent: boolean }; summary: { staff: number; open: number; bookings: number } }
 type ApiError = { message?: string | string[] }
 
 async function read<T>(response: Response, fallback: string): Promise<T> {
@@ -16,7 +16,13 @@ async function read<T>(response: Response, fallback: string): Promise<T> {
   return data
 }
 
-export async function loadOfficeHours(): Promise<OfficeHoursDashboard> { return read(await authenticatedRequest('/office-hours/dashboard'), 'Could not load office hours') }
+export async function loadOfficeHours(query: { page: number; pageSize: number; search?: string; status?: string; staffId?: string }): Promise<OfficeHoursDashboard> {
+  const params = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) })
+  if (query.search?.trim()) params.set('search', query.search.trim())
+  if (query.status) params.set('status', query.status)
+  if (query.staffId) params.set('staffId', query.staffId)
+  return read(await authenticatedRequest(`/office-hours/dashboard?${params}`), 'Could not load office hours')
+}
 export async function saveOfficeHour(input: { staffId?: string; course: string; date: string; startTime: string; endTime: string; location: string; mode: 'In person' | 'Online'; meetingLink?: string }, id?: string): Promise<OfficeHourSlot> {
   return read(await authenticatedRequest(id ? `/office-hours/${encodeURIComponent(id)}` : '/office-hours', { method: id ? 'PATCH' : 'POST', body: JSON.stringify(input) }), 'Could not save office hour slot')
 }

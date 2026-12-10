@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { BookOpen, Building2, GraduationCap, Layers3, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { BookOpen, Building2, ChevronDown, ChevronRight, Ellipsis, GraduationCap, Layers3, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeading } from '@/shared/PageHeading'
 import { useConfirmDialog } from '@/shared/ConfirmDialog'
@@ -16,6 +16,9 @@ type AcademicRecord = AcademicUnit | AcademicDepartment | AcademicProgramme
 export default function AcademicStructurePage({ canManage = true, role }: { canManage?: boolean; role?: Role; actorName?: string }) {
   const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const [structure, setStructure] = useState<AcademicStructureData>(getAcademicStructure)
+  const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(() => new Set())
+  const [openActionId, setOpenActionId] = useState<string | null>(null)
+  const actionMenuRef = useRef<HTMLDivElement>(null)
   const [assignments, setAssignments] = useState<TutorAssignment[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -67,6 +70,16 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     return structure.units.filter((unit) => !excluded.has(unit.id))
   }, [editingId, kind, structure.units])
   const selectedUnit = structure.units.find((unit) => unit.id === unitId)
+  const toggleNode = (id: string) => setCollapsedNodes((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })
+  const scrollToSection = (id: string) => (id === 'academic-tutor-assignments' ? document.querySelector('.tutor-assignments-card') : document.getElementById(id))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  useEffect(() => {
+    if (!openActionId) return
+    const closeOutside = (event: PointerEvent) => { if (!actionMenuRef.current?.contains(event.target as Node)) setOpenActionId(null) }
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenActionId(null) }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => { document.removeEventListener('pointerdown', closeOutside); document.removeEventListener('keydown', closeOnEscape) }
+  }, [openActionId])
 
   useEffect(() => {
     let active = true
@@ -169,9 +182,62 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     } finally { setSaving(false) }
   }
 
+  async function deleteRecord(recordKind: RecordKind, record: AcademicRecord) {
+    if (!canManage || loading || loadError || saving) return
+    const removedUnits = new Set<string>()
+    const removedDepartments = new Set<string>()
+    const removedProgrammes = new Set<string>()
+    if (recordKind === 'unit') {
+      removedUnits.add(record.id)
+      let expanded = true
+      while (expanded) {
+        expanded = false
+        for (const unit of structure.units) if (unit.parentUnitId && removedUnits.has(unit.parentUnitId) && !removedUnits.has(unit.id)) { removedUnits.add(unit.id); expanded = true }
+      }
+      for (const department of structure.departments) if (department.unitId && removedUnits.has(department.unitId)) removedDepartments.add(department.id)
+      for (const programme of structure.programmes) if ((programme.unitId && removedUnits.has(programme.unitId)) || (programme.departmentId && removedDepartments.has(programme.departmentId))) removedProgrammes.add(programme.id)
+    } else if (recordKind === 'department') {
+      removedDepartments.add(record.id)
+      for (const programme of structure.programmes) if (programme.departmentId === record.id) removedProgrammes.add(programme.id)
+    } else removedProgrammes.add(record.id)
+
+    const programmeNames = new Set(structure.programmes.filter((programme) => removedProgrammes.has(programme.id)).map((programme) => programme.name))
+    const dependentSummary = recordKind === 'unit'
+      ? ` This will also remove ${Math.max(0, removedUnits.size - 1)} subunits, ${removedDepartments.size} departments, and ${removedProgrammes.size} programmes beneath it.`
+      : recordKind === 'department' ? ` This will also remove ${removedProgrammes.size} programmes in it.` : ''
+    if (!await confirm({ title: `Delete ${recordKindLabel(recordKind).toLowerCase()}?`, description: `Delete “${record.name}”?${dependentSummary} Tutor assignments and scheduled teaching references to removed programmes will also be updated. This cannot be undone.`, confirmLabel: 'Delete permanently', destructive: true })) return
+
+    const next: AcademicStructureData = {
+      ...structure,
+      units: structure.units.filter((item) => !removedUnits.has(item.id)),
+      departments: structure.departments.filter((item) => !removedDepartments.has(item.id)),
+      programmes: structure.programmes.filter((item) => !removedProgrammes.has(item.id)),
+      tutorAssignments: structure.tutorAssignments.map((assignment) => ({
+        ...assignment,
+        programmes: assignment.programmes.filter((name) => !programmeNames.has(name)),
+        ...(assignment.fixedLectureTimes ? { fixedLectureTimes: assignment.fixedLectureTimes.filter((slot) => !programmeNames.has(slot.programme)) } : {}),
+      })),
+    }
+    setSaving(true)
+    try {
+      const saved = await persistAcademicStructure(next)
+      setStructure(saved); setAssignments(saved.tutorAssignments); setCollapsedNodes(new Set([...collapsedNodes].filter((id) => !removedUnits.has(id) && !removedDepartments.has(id))))
+      setOpenActionId(null)
+      toast.success(`${recordKindLabel(recordKind)} deleted.`)
+    } catch (error) { toast.error(error instanceof Error ? error.message : `Could not delete ${recordKindLabel(recordKind).toLowerCase()}.`) }
+    finally { setSaving(false) }
+  }
+
   function recordActions(recordKind: RecordKind, record: AcademicRecord) {
     if (!canManage) return null
-    return <button className="academic-edit-button" type="button" aria-label={`Edit ${recordKindLabel(recordKind).toLowerCase()} ${record.name}`} disabled={saving || loading || Boolean(loadError)} onClick={() => openDialog(recordKind, record)}><Pencil size={13}/> Edit</button>
+    const menuId = `academic-actions-${record.id}`
+    return <div className="academic-actions-wrap" ref={openActionId === record.id ? actionMenuRef : null}>
+      <button className="academic-actions-trigger" type="button" aria-label={`Actions for ${record.name}`} aria-haspopup="menu" aria-expanded={openActionId === record.id} disabled={saving || loading || Boolean(loadError)} onClick={() => setOpenActionId((current) => current === record.id ? null : record.id)}><Ellipsis size={17}/><span>Actions</span></button>
+      {openActionId === record.id && <div className="academic-actions-menu" id={menuId} role="menu" aria-label={`${record.name} actions`}>
+        <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); openDialog(recordKind, record) }}><Pencil size={14}/> Edit</button>
+        <button className="destructive" type="button" role="menuitem" onClick={() => void deleteRecord(recordKind, record)}><Trash2 size={14}/> Delete</button>
+      </div>}
+    </div>
   }
 
   function renderProgramme(programme: AcademicProgramme): ReactNode {
@@ -184,14 +250,16 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
 
   function renderDepartment(department: AcademicDepartment): ReactNode {
     const children = visibleProgrammes.filter((programme) => programme.departmentId === department.id)
+    const collapsed = collapsedNodes.has(department.id)
     return <section className="academic-tree-branch department" key={department.id}>
       <div className="academic-tree-row">
+        {children.length > 0 && <button className="academic-tree-disclosure" type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${department.name}`} aria-expanded={!collapsed} onClick={() => toggleNode(department.id)}>{collapsed ? <ChevronRight size={15}/> : <ChevronDown size={15}/>}</button>}
         <span className="academic-record-icon purple"><Layers3 size={15}/></span>
         <span className="academic-tree-copy"><b>{department.name}</b><small>Department</small></span>
         <span className="academic-tree-count">{children.length} programmes</span>
         {recordActions('department', department)}
       </div>
-      {children.length > 0 ? <div className="academic-tree-children">{children.map(renderProgramme)}</div> : <div className="academic-tree-empty">No programmes linked to this department yet.</div>}
+      {children.length > 0 && !collapsed ? <div className="academic-tree-children">{children.map(renderProgramme)}</div> : children.length === 0 ? <div className="academic-tree-empty">No programmes linked to this department yet.</div> : null}
     </section>
   }
 
@@ -202,19 +270,21 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     const childDepartments = visibleDepartments.filter((department) => department.unitId === unit.id)
     const childProgrammes = visibleProgrammes.filter((programme) => !programme.departmentId && programme.unitId === unit.id)
     const count = children.length + childDepartments.length + childProgrammes.length
+    const collapsed = collapsedNodes.has(unit.id)
     return <section className="academic-tree-branch unit" key={unit.id}>
       <div className="academic-tree-row">
+        {count > 0 && <button className="academic-tree-disclosure" type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${unit.name}`} aria-expanded={!collapsed} onClick={() => toggleNode(unit.id)}>{collapsed ? <ChevronRight size={15}/> : <ChevronDown size={15}/>}</button>}
         <span className="academic-record-icon"><Building2 size={15}/></span>
         <span className="academic-tree-copy"><b>{unit.name}</b><small>{unit.type}{unit.parentUnitId ? ` · within ${unitName(unit.parentUnitId)}` : ' · Top-level unit'}</small></span>
         <span className="academic-tree-count">{children.length} subunits · {childDepartments.length} departments · {childProgrammes.length} programmes</span>
         {recordActions('unit', unit)}
       </div>
-      <div className="academic-tree-children">
+      {!collapsed && <div className="academic-tree-children">
         {children.map((child) => renderUnit(child, nextAncestors))}
         {childDepartments.map(renderDepartment)}
         {childProgrammes.map(renderProgramme)}
         {count === 0 && <div className="academic-tree-empty">No departments or programmes yet.</div>}
-      </div>
+      </div>}
     </section>
   }
 
@@ -272,10 +342,16 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
       <div className="metric-card"><div className="metric-top"><span>Programmes</span><i className="metric-icon green"><GraduationCap size={16}/></i></div><div className="metric-value">{visibleProgrammes.length}</div><div className="metric-foot"><span>Linked to a department, unit or institution</span></div></div>
     </section>
 
-    <section className="card academic-hierarchy-card">
+    <nav className="academic-section-nav" aria-label="Academic structure sections">
+      <span className="academic-section-nav-label">Jump to</span>
+      <button type="button" onClick={() => scrollToSection('academic-hierarchy')}>Academic hierarchy <span>{totalVisible}</span></button>
+      {canManage && <button type="button" onClick={() => scrollToSection('academic-tutor-assignments')}>Tutor assignments <span>{assignments.length}</span></button>}
+    </nav>
+
+    <section className="card academic-hierarchy-card" id="academic-hierarchy">
       <div className="academic-hierarchy-heading">
         <div><span className="academic-section-eyebrow">INSTITUTION ORGANIZATION</span><h2>Academic hierarchy</h2><p>Review each unit and its departments and programmes. Edit a record from its row.</p></div>
-        {canManage && <div className="academic-hierarchy-actions"><button className="button secondary small" onClick={() => openDialog('department')} disabled={loading || Boolean(loadError)}><Plus size={14}/> Department</button><button className="button secondary small" onClick={() => openDialog('programme')} disabled={loading || Boolean(loadError)}><Plus size={14}/> Programme</button></div>}
+        <div className="academic-hierarchy-actions"><button className="button secondary small" onClick={() => setCollapsedNodes(new Set([...visibleUnits.map((item) => item.id), ...visibleDepartments.map((item) => item.id)]))} disabled={!totalVisible}>Collapse all</button><button className="button secondary small" onClick={() => setCollapsedNodes(new Set())} disabled={!collapsedNodes.size}>Expand all</button>{canManage && <><button className="button secondary small" onClick={() => openDialog('department')} disabled={loading || Boolean(loadError)}><Plus size={14}/> Department</button><button className="button secondary small" onClick={() => openDialog('programme')} disabled={loading || Boolean(loadError)}><Plus size={14}/> Programme</button></>}</div>
       </div>
       {totalVisible === 0 ? <div className="academic-hierarchy-empty"><Building2 size={22}/><b>{role === 'Class Tutor' ? 'No assigned academic structure' : 'Your academic structure is empty'}</b><span>{role === 'Class Tutor' ? 'Ask an administrator to assign programmes to your profile.' : 'Add an organizational unit, department or programme to get started.'}</span></div> : <div className="academic-hierarchy-tree">
         {rootUnits.map((unit) => renderUnit(unit))}

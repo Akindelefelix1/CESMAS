@@ -18,9 +18,14 @@ export type AdmissionApplication = Applicant & {
 
 export type AdmissionDashboard = {
   cycles: ApplicationCycle[]
-  applications: AdmissionApplication[]
+  cycleTotal: number
+  cyclePage: number
+  cyclePageSize: number
+  cycleTotalPages: number
+  summary: { total: number; underReview: number; offers: number; documents: number; feesPending: number }
   programmes: string[]
 }
+export type AdmissionApplicationPage = { applications: AdmissionApplication[]; total: number; page: number; pageSize: number; totalPages: number }
 export type AdmissionSummary = { session: string | null; applications: number; awaitingReview: number }
 export type PublicAdmissionCycle = ApplicationCycle & { isOpen: boolean; institutionName: string }
 export type PublicApplicationPaymentStatus = Pick<AdmissionApplication, 'id' | 'status' | 'feeStatus' | 'feeAmount' | 'currency'>
@@ -34,8 +39,16 @@ async function read<T>(response: Response, fallback: string): Promise<T> {
   return data
 }
 
-export async function loadAdmissionDashboard(): Promise<AdmissionDashboard> {
-  return read(await authenticatedRequest('/admissions'), 'Could not load admissions')
+export async function loadAdmissionDashboard(query: { cyclePage: number; pageSize: number }): Promise<AdmissionDashboard> {
+  const params = new URLSearchParams({ cyclePage: String(query.cyclePage), pageSize: String(query.pageSize) })
+  return read(await authenticatedRequest(`/admissions?${params}`), 'Could not load admissions')
+}
+
+export async function loadAdmissionApplications(query: { page: number; pageSize: number; search?: string; status?: string }): Promise<AdmissionApplicationPage> {
+  const params = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) })
+  if (query.search?.trim()) params.set('search', query.search.trim())
+  if (query.status && query.status !== 'All applications') params.set('status', query.status)
+  return read(await authenticatedRequest(`/admissions/applications?${params}`), 'Could not load admission applications')
 }
 
 export async function loadAdmissionSummary(session: string): Promise<AdmissionSummary> {

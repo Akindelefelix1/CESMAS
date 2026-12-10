@@ -2,10 +2,11 @@ import { authenticatedRequest, fetchApi, getApiAuth, saveApiAuth, type AuthRespo
 
 export type InstitutionMember = { id: string; name: string; email: string; role: string; active: boolean }
 export type InstitutionInvitation = { id: string; email: string; role: string; expiresAt: string; createdAt: string }
-export type InstitutionDirectory = { members: InstitutionMember[]; invitations: InstitutionInvitation[] }
+export type InstitutionDirectory = { members: InstitutionMember[]; invitations: InstitutionInvitation[]; totalMembers?: number; activeCount?: number; page?: number; pageSize?: number; totalPages?: number; totalInvitations?: number; invitationPage?: number; invitationPageSize?: number; invitationTotalPages?: number }
 
-export async function loadInstitutionDirectory(): Promise<InstitutionDirectory> {
-  const response = await authenticatedRequest('/auth/institution-members')
+export async function loadInstitutionDirectory(query?: { page: number; pageSize: number; search: string; invitationPage: number }): Promise<InstitutionDirectory> {
+  const params = query ? `?${new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize), search: query.search, invitationPage: String(query.invitationPage), invitationPageSize: String(query.pageSize) })}` : ''
+  const response = await authenticatedRequest(`/auth/institution-members${params}`)
   const data = await response.json().catch(() => null) as InstitutionDirectory | { message?: string } | null
   if (!response.ok) throw new Error((data as { message?: string } | null)?.message ?? `Could not load institution members (${response.status}).`)
   return data as InstitutionDirectory

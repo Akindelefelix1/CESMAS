@@ -16,6 +16,7 @@ export type Announcement = {
   emailFailed: number
 }
 export type AnnouncementOptions = { audiences: string[]; channels: string[]; departments: { id: string; name: string }[]; canCreate: boolean }
+export type AnnouncementPage = { announcements: Announcement[]; total: number; page: number; pageSize: number; totalPages: number }
 
 async function read<T>(response: Response, fallback: string): Promise<T> {
   const result = await response.json().catch(() => null) as (T & { message?: string | string[] }) | null
@@ -27,8 +28,9 @@ async function read<T>(response: Response, fallback: string): Promise<T> {
 export async function loadAnnouncementOptions(): Promise<AnnouncementOptions> {
   return read(await authenticatedRequest('/announcements/options'), 'Could not load announcement options')
 }
-export async function loadAnnouncements(): Promise<Announcement[]> {
-  return (await read<{ announcements: Announcement[] }>(await authenticatedRequest('/announcements'), 'Could not load announcements')).announcements
+export async function loadAnnouncements(query: { page: number; pageSize: number }): Promise<AnnouncementPage> {
+  const params = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) })
+  return read(await authenticatedRequest(`/announcements?${params}`), 'Could not load announcements')
 }
 export async function createAnnouncement(input: { subject: string; body: string; audience: string; department?: string; channel: string }): Promise<Announcement> {
   return (await read<{ announcement: Announcement }>(await authenticatedRequest('/announcements', { method: 'POST', body: JSON.stringify(input) }), 'Could not send announcement')).announcement

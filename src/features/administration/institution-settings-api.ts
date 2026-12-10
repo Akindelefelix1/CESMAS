@@ -7,6 +7,7 @@ export type InstitutionSettings = {
   academicSession: string
   currency: 'NGN' | 'GHS' | 'KES'
   timezone: string
+  auditRetentionDays: number
 }
 
 async function read(response: Response, fallback: string): Promise<InstitutionSettings> {
