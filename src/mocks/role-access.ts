@@ -6,7 +6,7 @@ const rolePaths: Partial<Record<Role, string[]>> = {
   'Vice Chancellor': ['/', '/calendar', '/students', '/academics', '/admissions', '/finance', '/hr', '/research', '/quality', '/reports', '/communication'],
   Dean: ['/', '/calendar', '/students', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/grading', '/results', '/quality', '/reports', '/communication'],
   HOD: ['/', '/calendar', '/students', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/grading', '/results', '/office-hours', '/communication'],
-  'Class Tutor': ['/', '/calendar', '/students', '/academics', '/teaching-staff', '/registration', '/teaching', '/attendance', '/examinations', '/grading', '/communication'],
+  'Class Tutor': ['/', '/calendar', '/students', '/academics', '/teaching-staff', '/registration', '/teaching', '/attendance', '/examinations', '/grading', '/office-hours', '/communication'],
   Lecturer: ['/', '/calendar', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/grading', '/results', '/office-hours', '/communication'],
   'Course Adviser': ['/', '/calendar', '/students', '/academics', '/registration', '/teaching', '/examinations', '/grading', '/results', '/office-hours', '/communication'],
   'Finance Officer': ['/', '/calendar', '/finance', '/reports', '/communication'],
@@ -16,7 +16,7 @@ const rolePaths: Partial<Record<Role, string[]>> = {
   'Research Officer': ['/', '/calendar', '/research', '/library', '/reports', '/communication'],
   'QA Officer': ['/', '/calendar', '/quality', '/academics', '/results', '/reports', '/communication'],
   Applicant: ['/', '/calendar', '/my-application'],
-  Student: ['/', '/calendar', '/my-application', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/grading', '/results', '/deferments', '/counselling', '/library', '/communication'],
+  Student: ['/', '/calendar', '/my-application', '/academics', '/registration', '/teaching', '/attendance', '/examinations', '/grading', '/results', '/deferments', '/counselling', '/office-hours', '/library', '/communication'],
   'Parent / Sponsor': ['/', '/calendar', '/results', '/communication'],
   Alumnus: ['/', '/calendar', '/results', '/library', '/communication'],
 }
