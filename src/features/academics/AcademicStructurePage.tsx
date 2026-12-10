@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { BookOpen, Building2, ChevronDown, ChevronRight, Ellipsis, GraduationCap, Layers3, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeading } from '@/shared/PageHeading'
+import ActionDialog from '@/shared/ActionDialog'
 import { useConfirmDialog } from '@/shared/ConfirmDialog'
 import { useDialogAccessibility } from '@/lib/useDialogAccessibility'
 import type { Role } from '@/types'
@@ -17,8 +18,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
   const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const [structure, setStructure] = useState<AcademicStructureData>(getAcademicStructure)
   const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(() => new Set())
-  const [openActionId, setOpenActionId] = useState<string | null>(null)
-  const actionMenuRef = useRef<HTMLDivElement>(null)
+  const [actionRecord, setActionRecord] = useState<{ kind: RecordKind; record: AcademicRecord } | null>(null)
   const [assignments, setAssignments] = useState<TutorAssignment[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -72,15 +72,6 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
   const selectedUnit = structure.units.find((unit) => unit.id === unitId)
   const toggleNode = (id: string) => setCollapsedNodes((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })
   const scrollToSection = (id: string) => (id === 'academic-tutor-assignments' ? document.querySelector('.tutor-assignments-card') : document.getElementById(id))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  useEffect(() => {
-    if (!openActionId) return
-    const closeOutside = (event: PointerEvent) => { if (!actionMenuRef.current?.contains(event.target as Node)) setOpenActionId(null) }
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenActionId(null) }
-    document.addEventListener('pointerdown', closeOutside)
-    document.addEventListener('keydown', closeOnEscape)
-    return () => { document.removeEventListener('pointerdown', closeOutside); document.removeEventListener('keydown', closeOnEscape) }
-  }, [openActionId])
-
   useEffect(() => {
     let active = true
     const apply = (data: AcademicStructureData) => { setStructure(data); setAssignments(data.tutorAssignments) }
@@ -222,7 +213,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     try {
       const saved = await persistAcademicStructure(next)
       setStructure(saved); setAssignments(saved.tutorAssignments); setCollapsedNodes(new Set([...collapsedNodes].filter((id) => !removedUnits.has(id) && !removedDepartments.has(id))))
-      setOpenActionId(null)
+      setActionRecord(null)
       toast.success(`${recordKindLabel(recordKind)} deleted.`)
     } catch (error) { toast.error(error instanceof Error ? error.message : `Could not delete ${recordKindLabel(recordKind).toLowerCase()}.`) }
     finally { setSaving(false) }
@@ -230,14 +221,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
 
   function recordActions(recordKind: RecordKind, record: AcademicRecord) {
     if (!canManage) return null
-    const menuId = `academic-actions-${record.id}`
-    return <div className="academic-actions-wrap" ref={openActionId === record.id ? actionMenuRef : null}>
-      <button className="academic-actions-trigger" type="button" aria-label={`Actions for ${record.name}`} aria-haspopup="menu" aria-expanded={openActionId === record.id} disabled={saving || loading || Boolean(loadError)} onClick={() => setOpenActionId((current) => current === record.id ? null : record.id)}><Ellipsis size={17}/><span>Actions</span></button>
-      {openActionId === record.id && <div className="academic-actions-menu" id={menuId} role="menu" aria-label={`${record.name} actions`}>
-        <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); openDialog(recordKind, record) }}><Pencil size={14}/> Edit</button>
-        <button className="destructive" type="button" role="menuitem" onClick={() => void deleteRecord(recordKind, record)}><Trash2 size={14}/> Delete</button>
-      </div>}
-    </div>
+    return <button className="academic-actions-trigger" type="button" aria-label={`Actions for ${record.name}`} aria-haspopup="dialog" disabled={saving || loading || Boolean(loadError)} onClick={() => setActionRecord({ kind: recordKind, record })}><Ellipsis size={17}/><span>Actions</span></button>
   }
 
   function renderProgramme(programme: AcademicProgramme): ReactNode {
@@ -331,7 +315,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     finally { setInvitingTutor(false) }
   }
 
-  return <div className="page academic-structure-page">{confirmDialog}
+  return <div className="page academic-structure-page">{confirmDialog}<ActionDialog open={Boolean(actionRecord)} title={actionRecord ? `${recordKindLabel(actionRecord.kind)} actions` : 'Academic record actions'} description={actionRecord?.record.name} onClose={() => setActionRecord(null)} actions={actionRecord ? [{ label: `Edit ${recordKindLabel(actionRecord.kind).toLowerCase()}`, icon: <Pencil size={15}/>, onSelect: () => openDialog(actionRecord.kind, actionRecord.record) }, { label: `Delete ${recordKindLabel(actionRecord.kind).toLowerCase()}`, icon: <Trash2 size={15}/>, destructive: true, onSelect: () => void deleteRecord(actionRecord.kind, actionRecord.record) }] : []}/>
     <PageHeading eyebrow="ACADEMIC SERVICES" title="Academic structure" description={canManage ? 'Organize your faculties, departments and programmes in one clear hierarchy.' : 'View the institution’s organizational units, departments and programmes.'} actions={canManage ? <button className="button primary" onClick={() => openDialog('unit')} disabled={loading || Boolean(loadError)}><Plus size={15}/> Add organizational unit</button> : undefined}/>
     {loading && <div className="academic-page-state" role="status">Loading academic structure…</div>}
     {loadError && <div className="academic-page-state error" role="alert"><span>{loadError}</span><button className="button secondary small" onClick={() => { setLoading(true); setLoadError(''); loadAcademicStructure().then((data) => { setStructure(data); setAssignments(data.tutorAssignments) }).catch((error: unknown) => setLoadError(error instanceof Error ? error.message : 'Could not load academic structure.')).finally(() => setLoading(false)) }}>Retry</button></div>}

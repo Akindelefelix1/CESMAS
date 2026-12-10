@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ArrowRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, Download, Eye, Play, Search, Trash2 } from 'lucide-react'
+import { ArrowRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, Download, Ellipsis, Eye, Play, Search, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeading } from '@/shared/PageHeading'
+import ActionDialog from '@/shared/ActionDialog'
 import { useConfirmDialog } from '@/shared/ConfirmDialog'
 import { deleteSavedReport, generateSavedReport, getSavedReport, loadReportAnalytics, loadReportAreas, loadReportSessions, loadSavedReports, type ReportAnalytics, type ReportArea, type ReportAreaOption, type ReportPermissions, type SavedReport, type SavedReportSummary } from './reports-api'
 import './report-detail.css'
@@ -40,6 +41,7 @@ export default function ReportsPage() {
   const [loadedAnalytics, setLoadedAnalytics] = useState<ReportAnalytics | null>(null)
   const [analyticsSession, setAnalyticsSession] = useState('')
   const [reports, setReports] = useState<SavedReportSummary[]>([])
+  const [actionReport, setActionReport] = useState<SavedReportSummary | null>(null)
   const [totalReports, setTotalReports] = useState(0)
   const [page, setPage] = useState(1)
   const [query, setQuery] = useState('')
@@ -126,7 +128,7 @@ export default function ReportsPage() {
   const currency = analytics?.metrics.find((metric) => metric.label === 'Collected')?.value ?? ''
   const chartCurrency = area === 'Finance' ? currencyCode(currency) : ''
 
-  return <div className="page reports-page">{confirmDialog}
+  return <div className="page reports-page">{confirmDialog}<ActionDialog open={Boolean(actionReport)} title={actionReport ? 'Saved report actions' : 'Report actions'} description={actionReport?.name} onClose={() => setActionReport(null)} actions={actionReport ? [{ label: 'View report', icon: <Eye size={15}/>, onSelect: () => navigate(`/reports/saved/${actionReport.id}`) }, ...(permissions.canDelete ? [{ label: 'Delete report', icon: <Trash2 size={15}/>, destructive: true, disabled: savedLoading, onSelect: () => void remove(actionReport) }] : [])] : []}/>
     <PageHeading eyebrow="INSTITUTION" title="Reports & analytics" description="Explore live institutional data and generate reports for academic, financial, admissions and service activity." actions={<><button className="button secondary" disabled={!analytics?.available || !permissions.canExport} onClick={exportCurrent}><Download size={15}/> Export report</button><button className="button primary" disabled={!analytics?.available || !permissions.canCreate || generating || loading} onClick={() => void generate()}><Play size={15}/>{generating ? 'Generating…' : 'Generate report'}</button></>}/>
     {error && <div className="report-error" role="alert">{error}<button className="text-link" onClick={() => window.location.reload()}>Reload reports <ArrowRight size={14}/></button></div>}
     <section className="report-toolbar" aria-busy={loading}>
@@ -146,7 +148,7 @@ export default function ReportsPage() {
     <section className="card directory saved-reports"><div className="directory-head"><div><h2>Saved reports</h2><p>Generated snapshots saved for your institution.</p></div><span className="badge neutral">{totalReports} reports</span></div>
       <div className="directory-controls"><label className="searchbox directory-search"><Search size={16}/><input aria-label="Search saved reports" placeholder="Search report or owner" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }}/></label></div>
       {savedError && <div className="report-error" role="alert">{savedError}<button className="text-link" onClick={() => void refreshSaved(page, query)}>Retry <ArrowRight size={14}/></button></div>}
-      <div className="table-scroll" aria-busy={savedLoading}><table><thead><tr><th>REPORT</th><th>OWNER</th><th>ACADEMIC SESSION</th><th>GENERATED</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>{reports.map((report) => <tr key={report.id}><td><b>{report.name}</b><small title={report.id}>{reportReference(report.id)}</small></td><td>{report.owner}</td><td>{report.academicSession}</td><td>{formatDate(report.updated)}</td><td><span className="badge success">{report.status}</span></td><td><div className="row-actions"><button className="icon-button" aria-label={`View ${report.name}`} onClick={() => navigate(`/reports/saved/${report.id}`)}><Eye size={15}/></button>{permissions.canDelete && <button className="icon-button danger-icon" aria-label={`Delete ${report.name}`} disabled={savedLoading} onClick={() => void remove(report)}><Trash2 size={15}/></button>}</div></td></tr>)}</tbody></table>{!savedLoading && !savedError && reports.length === 0 && <div className="empty">{query ? 'No saved reports match your search.' : 'No reports have been generated yet.'}</div>}</div>
+      <div className="table-scroll" aria-busy={savedLoading}><table><thead><tr><th>REPORT</th><th>OWNER</th><th>ACADEMIC SESSION</th><th>GENERATED</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>{reports.map((report) => <tr key={report.id}><td><b>{report.name}</b><small title={report.id}>{reportReference(report.id)}</small></td><td>{report.owner}</td><td>{report.academicSession}</td><td>{formatDate(report.updated)}</td><td><span className="badge success">{report.status}</span></td><td><button className="button secondary small" aria-label={`Actions for ${report.name}`} disabled={savedLoading} onClick={() => setActionReport(report)}><Ellipsis size={14}/> Actions</button></td></tr>)}</tbody></table>{!savedLoading && !savedError && reports.length === 0 && <div className="empty">{query ? 'No saved reports match your search.' : 'No reports have been generated yet.'}</div>}</div>
       <div className="pagination"><span>Showing {reports.length ? (page - 1) * pageSize + 1 : 0}-{Math.min(page * pageSize, totalReports)} of {totalReports} reports</span><div><button className="button secondary small" disabled={page <= 1 || savedLoading} onClick={() => setPage((current) => Math.max(1, current - 1))}><ChevronLeft size={15}/> Previous</button><button className="button secondary small" disabled={page >= Math.max(1, Math.ceil(totalReports / pageSize)) || savedLoading} onClick={() => setPage((current) => current + 1)}>Next <ChevronRight size={15}/></button></div></div>
     </section>
   </div>
