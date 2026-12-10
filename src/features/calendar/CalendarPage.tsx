@@ -10,8 +10,8 @@ import './meeting-conflicts.css'
 
 const scopeTypes = ['Institution-wide', 'Academic session', 'Cohort', 'Faculty', 'Department', 'Programme', 'Staff group', 'Student group']
 const categories = ['Academic', 'Registration', 'Examination', 'Admissions', 'Finance', 'Staff', 'Student life', 'Holiday', 'Other']
-const today = () => {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+const today = (timeZone = 'Africa/Lagos') => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`
 }
@@ -58,6 +58,13 @@ export default function CalendarPage({ role, actorName = role }: { role: string;
   const [description, setDescription] = useState('')
   const [status, setStatus] = useState<'Published' | 'Draft'>('Published')
   const [notifyOnPublish, setNotifyOnPublish] = useState(true)
+  const defaultDate = today()
+  useEffect(() => {
+    if (!calendarOptions?.timeZone) return
+    const institutionDate = today(calendarOptions.timeZone)
+    setStartDate((current) => current === defaultDate ? institutionDate : current)
+    setEndDate((current) => current === defaultDate ? institutionDate : current)
+  }, [calendarOptions?.timeZone, defaultDate])
   const availableCategories = calendarOptions?.categories ?? categories
   const availableScopeTypes = calendarOptions?.scopeTypes ?? scopeTypes
   const scopeChoices = useMemo(() => {
@@ -109,11 +116,11 @@ export default function CalendarPage({ role, actorName = role }: { role: string;
     && (categoryFilter === 'All categories' || event.category === categoryFilter)
     && (scopeFilter === 'All scopes' || event.scopeType === scopeFilter)
   ).sort((a, b) => {
-    const aPast = a.endDate < today()
-    const bPast = b.endDate < today()
+    const aPast = a.endDate < today(calendarOptions?.timeZone)
+    const bPast = b.endDate < today(calendarOptions?.timeZone)
     if (aPast !== bPast) return aPast ? 1 : -1
     return a.startDate.localeCompare(b.startDate) || a.startTime.localeCompare(b.startTime)
-  }), [events, query, categoryFilter, scopeFilter])
+  }), [events, query, categoryFilter, scopeFilter, calendarOptions?.timeZone])
 
   const closeDialog = () => setDialogOpen(false)
   const resetForm = () => {
@@ -121,7 +128,7 @@ export default function CalendarPage({ role, actorName = role }: { role: string;
     setScheduleType('Event')
     setCourseCode('')
     setTitle(''); setCategory('Academic'); setScopeType('Institution-wide'); setScopeName(''); setAcademicSession(calendarOptions?.currentSession ?? ''); setCohort('')
-    setStartDate(today()); setEndDate(today()); setAllDay(false); setStartTime('09:00'); setEndTime('10:00'); setLocation(''); setDescription(''); setStatus('Published'); setNotifyOnPublish(true)
+    setStartDate(today(calendarOptions?.timeZone)); setEndDate(today(calendarOptions?.timeZone)); setAllDay(false); setStartTime('09:00'); setEndTime('10:00'); setLocation(''); setDescription(''); setStatus('Published'); setNotifyOnPublish(true)
   }
   const openClassForm = () => {
     resetForm(); setScheduleType('Class'); setScopeType('Cohort'); setScopeName(studentCohort || cohortOptions[0] || ''); setCohort(studentCohort || cohortOptions[0] || ''); setCategory('Academic'); setDialogOpen(true)

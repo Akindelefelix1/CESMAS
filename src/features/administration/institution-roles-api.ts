@@ -1,7 +1,7 @@
 import { authenticatedRequest } from '@/features/auth/api-auth'
 
 export type RoleMember = { id: string; name: string; email: string; role: string; active: boolean }
-export type ManagedRole = { id: string | null; name: string; builtIn: boolean; users: RoleMember[] }
+export type ManagedRole = { id: string; key: string; name: string; builtIn: boolean; users: RoleMember[] }
 
 async function read<T>(response: Response, fallback: string): Promise<T> {
   const data = await response.json().catch(() => null) as (T & { message?: string | string[] }) | null
