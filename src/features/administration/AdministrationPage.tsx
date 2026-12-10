@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Download, Eye, Pencil, Plus, RefreshCw, Search, ShieldCheck, Settings2, Trash2, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -13,22 +13,17 @@ import { systemModules, type ModulePermission } from './system-modules'
 import { getApiAuth } from '@/features/auth/api-auth'
 import { createInstitutionRole, deleteInstitutionRole, loadInstitutionRoles, renameInstitutionRole, type ManagedRole } from './institution-roles-api'
 import { loadInstitutionSettings, saveInstitutionSettings, type InstitutionSettings } from './institution-settings-api'
+import { loadAuditEvents, recordAuditExport, type AuditEvent } from './audit-log-api'
 
 type AdminTab = 'Users' | 'Roles' | 'Roles & permissions' | 'Settings' | 'Audit log'
 type Account = { id: string; name: string; email: string; role: string; status: 'Active' | 'Disabled' }
 const permissionNames = [{ label: 'View', key: 'view' }, { label: 'Create', key: 'create' }, { label: 'Approve', key: 'approve' }, { label: 'Export', key: 'export' }] as const
-const initialAudit = [
-  { actor: 'Adesuwa Okonkwo', action: 'Changed role permissions', target: 'Finance Officer  - Finance', time: '1 Dec 2026, 10:42 AM', outcome: 'Success' },
-  { actor: 'Chika Eze', action: 'Approved result batch', target: 'RES-301  - CSC 301', time: '1 Dec 2026, 9:18 AM', outcome: 'Success' },
-  { actor: 'Amina Yusuf', action: 'Exported payment report', target: 'Finance  - November 2026', time: '30 Nov 2026, 4:06 PM', outcome: 'Success' },
-  { actor: 'System', action: 'Failed sign-in attempt', target: 'ICT Administrator', time: '30 Nov 2026, 3:54 PM', outcome: 'Blocked' },
-]
 
 export default function AdministrationPage() {
   const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const navigate = useNavigate()
   const signedIn = Boolean(getApiAuth())
-  const pageSize = 5
+  const pageSize = 10
   const [tab, setTab] = useState<AdminTab>('Users')
   const [accounts, setAccounts] = useState<Account[]>([])
   const [invitations, setInvitations] = useState<InstitutionInvitation[]>([])
@@ -58,30 +53,56 @@ export default function AdministrationPage() {
   const [settingsSaving, setSettingsSaving] = useState(false)
   const [settingsError, setSettingsError] = useState('')
   const [settingsReload, setSettingsReload] = useState(0)
-  const [audit, setAudit] = useState(initialAudit)
+  const [audit, setAudit] = useState<AuditEvent[]>([])
+  const [auditTotal, setAuditTotal] = useState(0)
+  const [auditPages, setAuditPages] = useState(0)
+  const [auditLoading, setAuditLoading] = useState(false)
+  const [auditError, setAuditError] = useState('')
+  const [auditExporting, setAuditExporting] = useState(false)
   const [auditFilter, setAuditFilter] = useState('All events')
   const [addOpen, setAddOpen] = useState(false)
   const dialogRef = useDialogAccessibility(addOpen || viewingAccount !== null || roleDialog !== null, () => { setAddOpen(false); setViewingAccount(null); setRoleDialog(null) })
+  const auditLoadSequence = useRef(0)
   const [email, setEmail] = useState('')
   const [newRole, setNewRole] = useState('Lecturer')
   const roleDefinitions = useMemo(() => managedRoles.length ? managedRoles : availableRoles.map((name) => ({ id: `system:${name}`, key: name, name, builtIn: true, users: [] })), [managedRoles])
   const assignableRoles = useMemo(() => roleDefinitions.filter((item) => !['Applicant', 'Student', 'Parent / Sponsor', 'Alumnus'].includes(item.key)).map((item) => item.key), [roleDefinitions])
   useEffect(() => { let active = true; if (!signedIn) { setDirectoryLoading(false); setRolesLoading(false); return () => { active = false } } loadInstitutionDirectory().then((directory) => { if (!active) return; setAccounts(directory.members.map((member) => ({ id: member.id, name: member.name, email: member.email, role: member.role, status: member.active ? 'Active' : 'Disabled' }))); setInvitations(directory.invitations); setDirectoryError('') }).catch((error: unknown) => { if (active) setDirectoryError(error instanceof Error ? error.message : 'Could not load institution users.') }).finally(() => { if (active) setDirectoryLoading(false) }); loadInstitutionRoles().then((items) => { if (active) { setManagedRoles(items); setRolesError('') } }).catch((error: unknown) => { if (active) setRolesError(error instanceof Error ? error.message : 'Could not load institution roles.') }).finally(() => { if (active) setRolesLoading(false) }); return () => { active = false } }, [signedIn])
   useEffect(() => { let active = true; if (!signedIn || tab !== 'Settings') return () => { active = false }; setSettingsLoading(true); setSettingsError(''); loadInstitutionSettings().then((result) => { if (active) { setSettings(result); setSavedSettings(result) } }).catch((error: unknown) => { if (active) setSettingsError(error instanceof Error ? error.message : 'Could not load institution settings.') }).finally(() => { if (active) setSettingsLoading(false) }); return () => { active = false } }, [signedIn, settingsReload, tab])
+  useEffect(() => {
+    if (!signedIn || tab !== 'Audit log') return
+    let active = true
+    const refresh = () => {
+      const requestSequence = ++auditLoadSequence.current
+      setAuditLoading(true)
+      setAuditError('')
+      void loadAuditEvents({ page, pageSize, search: query, outcome: auditFilter }).then((result) => {
+        if (!active || requestSequence !== auditLoadSequence.current) return
+        setAudit(result.events); setAuditTotal(result.total); setAuditPages(result.pages)
+      }).catch((error: unknown) => {
+        if (active && requestSequence === auditLoadSequence.current) setAuditError(error instanceof Error ? error.message : 'Could not load audit events.')
+      }).finally(() => { if (active && requestSequence === auditLoadSequence.current) setAuditLoading(false) })
+    }
+    const initialTimer = window.setTimeout(refresh, query ? 250 : 0)
+    const interval = window.setInterval(refresh, 30_000)
+    const onMutation = () => { window.setTimeout(refresh, 300) }
+    window.addEventListener('cesmas:api-mutation-complete', onMutation)
+    return () => { active = false; auditLoadSequence.current += 1; window.clearTimeout(initialTimer); window.clearInterval(interval); window.removeEventListener('cesmas:api-mutation-complete', onMutation) }
+  }, [signedIn, tab, page, pageSize, query, auditFilter])
   useEffect(() => { let active = true; if (!signedIn) return () => { active = false }; setPermissionsLoading(true); setPermissionsError(''); setPermissionsDirty(false); loadRolePermissions(role).then((result) => { if (active) setRoleModules(result.modules) }).catch((error: unknown) => { if (active) { setRoleModules([]); setPermissionsError(error instanceof Error ? error.message : 'Could not load role permissions.') } }).finally(() => { if (active) setPermissionsLoading(false) }); return () => { active = false } }, [role, signedIn])
 
   const visibleAccounts = useMemo(() => accounts.filter((account) => `${account.name} ${account.email} ${account.role}`.toLowerCase().includes(query.trim().toLowerCase())), [accounts, query])
-  const visibleAudit = useMemo(() => audit.filter((event) => auditFilter === 'All events' || event.outcome === auditFilter).filter((event) => `${event.actor} ${event.action} ${event.target}`.toLowerCase().includes(query.trim().toLowerCase())), [audit, auditFilter, query])
-  const pageCount = Math.max(1, Math.ceil((tab === 'Users' ? visibleAccounts.length : visibleAudit.length) / pageSize))
+  const pageCount = Math.max(1, Math.ceil(visibleAccounts.length / pageSize))
   const visibleAccountsPage = visibleAccounts.slice((page - 1) * pageSize, page * pageSize)
-  const visibleAuditPage = visibleAudit.slice((page - 1) * pageSize, page * pageSize)
   const moduleGroups = useMemo(() => [...new Set(systemModules.map((module) => module.group))].map((group) => ({ group, modules: systemModules.filter((module) => module.group === group) })), [])
 
-  const logEvent = (action: string, target: string) => setAudit((current) => [{ actor: 'Adesuwa Okonkwo', action, target, time: `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}`, outcome: 'Success' }, ...current])
   const downloadCsv = (filename: string, rows: string[][]) => {
-    const csv = rows.map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(',')).join('\r\n')
+    const csv = rows.map((row) => row.map((cell) => {
+      const safeCell = /^[\s]*[=+@\-\t\r]/.test(cell) ? `'${cell}` : cell
+      return `"${safeCell.replaceAll('"', '""')}"`
+    }).join(',')).join('\r\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url)
+    const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     toast.success('CSV downloaded')
   }
   const addUser = async () => {
@@ -100,10 +121,10 @@ export default function AdministrationPage() {
   }
   const changeStatus = async (account: Account) => {
     const status = account.status === 'Active' ? 'Disabled' : 'Active'
-    try { await updateInstitutionMember(account.id, { active: status === 'Active' }); setAccounts((current) => current.map((item) => item.id === account.id ? { ...item, status } : item)); logEvent(`${status === 'Disabled' ? 'Disabled' : 'Enabled'} institution member`, account.email); toast.success(`Account ${status.toLowerCase()}`) }
+    try { await updateInstitutionMember(account.id, { active: status === 'Active' }); setAccounts((current) => current.map((item) => item.id === account.id ? { ...item, status } : item)); toast.success(`Account ${status.toLowerCase()}`) }
     catch (error) { toast.error(error instanceof Error ? error.message : 'Could not update account status.') }
   }
-  const changeMemberRole = async (account: Account, nextRole: string) => { try { await updateInstitutionMember(account.id, { role: nextRole }); setAccounts((current) => current.map((item) => item.id === account.id ? { ...item, role: nextRole } : item)); setManagedRoles(await loadInstitutionRoles()); logEvent('Changed member role', `${account.email}  - ${nextRole}`); toast.success('User role updated') } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not update role.') } }
+  const changeMemberRole = async (account: Account, nextRole: string) => { try { await updateInstitutionMember(account.id, { role: nextRole }); setAccounts((current) => current.map((item) => item.id === account.id ? { ...item, role: nextRole } : item)); setManagedRoles(await loadInstitutionRoles()); toast.success('User role updated') } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not update role.') } }
   const openCreateRole = () => { setRoleBeingEdited(null); setRoleName(''); setRoleDialog('create') }
   const openRenameRole = (item: ManagedRole) => { setRoleBeingEdited(item); setRoleName(item.name); setRoleDialog('rename') }
   const saveRole = async () => {
@@ -134,22 +155,35 @@ export default function AdministrationPage() {
   const persistPermissions = async () => {
     if (permissionsLoading || permissionsSaving || permissionsError || roleModules.length !== systemModules.length) return
     setPermissionsSaving(true)
-    try { const saved = await saveRolePermissions(role, roleModules); setRoleModules(saved.modules); setPermissionsDirty(false); logEvent('Saved role permissions', role); toast.success(`${role} access permissions saved.`) }
+    try { const saved = await saveRolePermissions(role, roleModules); setRoleModules(saved.modules); setPermissionsDirty(false); toast.success(`${role} access permissions saved.`) }
     catch (error) { toast.error(error instanceof Error ? error.message : 'Could not save role permissions.') }
     finally { setPermissionsSaving(false) }
   }
   const saveSettings = async () => {
     setSettingsSaving(true)
-    try { const saved = await saveInstitutionSettings(settings); setSettings(saved); setSavedSettings(saved); logEvent('Updated institution settings', saved.institution); toast.success('Institution settings saved.') }
+    try { const saved = await saveInstitutionSettings(settings); setSettings(saved); setSavedSettings(saved); toast.success('Institution settings saved.') }
     catch (error) { toast.error(error instanceof Error ? error.message : 'Could not save institution settings.') }
     finally { setSettingsSaving(false) }
   }
-  const exportAudit = () => downloadCsv('audit-log.csv', [['Actor', 'Action', 'Target', 'Time', 'Outcome'], ...visibleAudit.map((event) => [event.actor, event.action, event.target, event.time, event.outcome])])
+  const exportAudit = async () => {
+    setAuditExporting(true)
+    try {
+      await recordAuditExport()
+      const first = await loadAuditEvents({ page: 1, pageSize: 100, search: query, outcome: auditFilter })
+      const events = [...first.events]
+      for (let exportPage = 2; exportPage <= first.pages; exportPage += 1) {
+        const result = await loadAuditEvents({ page: exportPage, pageSize: 100, search: query, outcome: auditFilter })
+        events.push(...result.events)
+      }
+      downloadCsv('audit-log.csv', [['Actor', 'Actor email', 'Action', 'Target', 'Changed fields', 'Time (UTC)', 'Outcome', 'HTTP status', 'IP address', 'User agent', 'Request ID'], ...events.map((event) => [event.actorName, event.actorEmail, event.action, event.target, event.details?.changedFields?.join('; ') ?? '', event.createdAt, event.outcome, String(event.httpStatus), event.ipAddress ?? '', event.userAgent ?? '', event.requestId ?? ''])])
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not export audit events.') }
+    finally { setAuditExporting(false) }
+  }
 
   if (!signedIn) return <div className="page"><PageHeading eyebrow="PLATFORM" title="Administration" description="Manage institution members and role access."/><section className="card admin-panel"><div className="admin-section-head"><div><div className="admin-icon"><ShieldCheck size={18}/></div><h2>Sign in to manage access</h2><p>Your institution session has expired or is not available in this browser tab. Sign in again to manage users and roles.</p></div></div><button className="button primary" onClick={() => navigate('/institution/login',{state:{from:'/administration'}})}>Sign in to institution</button></section></div>
 
   return <div className="page">{confirmDialog}
-    <PageHeading eyebrow="PLATFORM" title="Administration" description="Manage institution members, role definitions, access, settings and administrative activity." actions={tab === 'Users' ? <button className="button primary" onClick={() => setAddOpen(true)}><Plus size={16}/> Add user</button> : tab === 'Roles' ? <button className="button primary" onClick={openCreateRole}><Plus size={16}/> Add role</button> : tab === 'Audit log' ? <button className="button secondary" onClick={exportAudit}><Download size={15}/> Export log</button> : undefined} />
+    <PageHeading eyebrow="PLATFORM" title="Administration" description="Manage institution members, role definitions, access, settings and administrative activity." actions={tab === 'Users' ? <button className="button primary" onClick={() => setAddOpen(true)}><Plus size={16}/> Add user</button> : tab === 'Roles' ? <button className="button primary" onClick={openCreateRole}><Plus size={16}/> Add role</button> : tab === 'Audit log' ? <button className="button secondary" disabled={auditExporting || auditLoading} onClick={() => void exportAudit()}><Download size={15}/> {auditExporting ? 'Preparing exportÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦' : 'Export log'}</button> : undefined} />
     <div className="admin-tabs" role="tablist" aria-label="Administration sections">{(['Users', 'Roles', 'Roles & permissions', 'Settings', 'Audit log'] as const).map((item) => <button key={item} role="tab" aria-selected={tab === item} className={tab === item ? 'active' : ''} onClick={() => { setTab(item); setQuery(''); setPage(1) }}>{item}</button>)}</div>
 
     {tab === 'Users' && <section className="card directory admin-panel"><div className="directory-head"><div><h2>User management</h2><p>Institution members and invitations, shared with teaching staff and tutor assignments.</p></div><span className="badge neutral">{accounts.filter((account) => account.status === 'Active').length} active</span></div><div className="directory-controls"><label className="searchbox directory-search"><Search size={16}/><input aria-label="Search users" placeholder="Search name, email or role" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }}/></label><button className="button secondary" onClick={() => downloadCsv('users.csv', [['Name', 'Email', 'Role', 'Status'], ...visibleAccounts.map((account) => [account.name, account.email, account.role, account.status])])}><Download size={15}/> Export</button></div>{directoryError && <div className="empty" role="alert">{directoryError}<button className="button secondary small" onClick={() => { setDirectoryLoading(true); loadInstitutionDirectory().then((directory) => { setAccounts(directory.members.map((member) => ({ id: member.id, name: member.name, email: member.email, role: member.role as Role, status: member.active ? 'Active' : 'Disabled' }))); setInvitations(directory.invitations); setDirectoryError('') }).catch((error: unknown) => setDirectoryError(error instanceof Error ? error.message : 'Could not load institution users.')).finally(() => setDirectoryLoading(false)) }}>Retry</button></div>}{directoryLoading ? <div className="empty">Loading institution members...</div> : <><div className="table-scroll"><table><thead><tr><th>USER</th><th>EMAIL</th><th>ROLE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>{visibleAccountsPage.map((account) => <tr key={account.id}><td><b>{account.name}</b></td><td>{account.email}</td><td><select className="select-small" aria-label={`Role for ${account.name}`} value={account.role} onChange={(event) => void changeMemberRole(account, event.target.value as Role)}>{assignableRoles.map((item) => <option key={item}>{item}</option>)}</select></td><td><span className={`badge ${account.status === 'Active' ? 'success' : 'neutral'}`}>{account.status}</span></td><td><div className="row-actions"><button className="icon-button" aria-label={`View ${account.name} account`} onClick={() => setViewingAccount(account)}><Eye size={15}/></button><button className="button secondary small" onClick={() => void changeStatus(account)}>{account.status === 'Active' ? 'Disable' : 'Enable'}</button></div></td></tr>)}</tbody></table>{visibleAccounts.length === 0 && <div className="empty">No users match your search.</div>}</div><div className="pagination"><span>Showing {visibleAccountsPage.length ? (page - 1) * pageSize + 1 : 0}-{Math.min(page * pageSize, visibleAccounts.length)} of {visibleAccounts.length} users</span><div><button className="button secondary small" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}><ChevronLeft size={15}/> Previous</button><button className="button secondary small" disabled={page >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))}>Next <ChevronRight size={15}/></button></div></div></>}</section>}
@@ -160,11 +194,11 @@ export default function AdministrationPage() {
 
     {tab === 'Settings' && <section className="card admin-panel settings-panel"><div className="admin-section-head"><div><div className="admin-icon"><Settings2 size={18}/></div><h2>Institution settings</h2><p>Configure the institution details used across academic and finance workspaces.</p></div><span className="badge success">Saved to institution</span></div>{settingsLoading ? <div className="empty" role="status">Loading institution settings...</div> : settingsError ? <div className="admin-permission-error" role="alert">{settingsError}<button className="button secondary small" onClick={() => setSettingsReload((value) => value + 1)}>Try again</button></div> : <><div className="settings-grid"><label className="form-label">Institution name<input maxLength={160} value={settings.institution} onChange={(event) => setSettings((current) => ({ ...current, institution: event.target.value }))}/></label><label className="form-label">Academic session<select value={settings.academicSession} onChange={(event) => setSettings((current) => ({ ...current, academicSession: event.target.value }))}>{Array.from({ length: 5 }, (_, index) => Number(settings.academicSession.slice(0, 4)) - 2 + index).map((start) => <option key={start} value={`${start}/${start + 1}`}>{start}/{start + 1}</option>)}</select></label><label className="form-label">Currency<select value={settings.currency} onChange={(event) => setSettings((current) => ({ ...current, currency: event.target.value as InstitutionSettings['currency'] }))}>{!['NGN', 'GHS', 'KES'].includes(settings.currency) && <option value={settings.currency}>{settings.currency}</option>}<option value="NGN">NGN</option><option value="GHS">GHS</option><option value="KES">KES (KSh)</option></select></label><label className="form-label">Timezone<select value={settings.timezone} onChange={(event) => setSettings((current) => ({ ...current, timezone: event.target.value }))}>{!['Africa/Lagos', 'Africa/Accra', 'Africa/Nairobi', 'UTC'].includes(settings.timezone) && <option value={settings.timezone}>{settings.timezone}</option>}<option>Africa/Lagos</option><option>Africa/Accra</option><option>Africa/Nairobi</option><option>UTC</option></select></label></div><div className="settings-actions"><button className="button secondary" disabled={settingsSaving} onClick={() => setSettings(savedSettings)}>Discard changes</button><button className="button primary" disabled={settingsSaving || !settings.institution.trim() || JSON.stringify(settings) === JSON.stringify(savedSettings)} onClick={() => void saveSettings()}>{settingsSaving ? 'Saving...' : 'Save settings'}</button></div></>}</section>}
 
-    {tab === 'Audit log' && <section className="card directory admin-panel"><div className="directory-head"><div><h2>Audit log</h2><p>Recent administrative actions and security events  - sample entries</p></div><span className="badge neutral">{visibleAudit.length} events</span></div><div className="directory-controls"><label className="searchbox directory-search"><Search size={16}/><input aria-label="Search audit events" placeholder="Search actor, action or target" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }}/></label><select className="select-small" aria-label="Filter audit outcome" value={auditFilter} onChange={(event) => { setAuditFilter(event.target.value); setPage(1) }}><option>All events</option><option>Success</option><option>Blocked</option></select></div><div className="table-scroll"><table><thead><tr><th>ACTOR</th><th>EVENT</th><th>TARGET</th><th>TIME</th><th>OUTCOME</th></tr></thead><tbody>{visibleAuditPage.map((event, index) => <tr key={`${event.time}-${index}`}><td><b>{event.actor}</b></td><td>{event.action}</td><td>{event.target}</td><td>{event.time}</td><td><span className={`badge ${event.outcome === 'Success' ? 'success' : 'pending'}`}>{event.outcome}</span></td></tr>)}</tbody></table>{visibleAudit.length === 0 && <div className="empty">No audit events match these filters.</div>}</div><div className="pagination"><span>Showing {visibleAuditPage.length ? (page - 1) * pageSize + 1 : 0}-{Math.min(page * pageSize, visibleAudit.length)} of {visibleAudit.length} audit events</span><div><button className="button secondary small" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}><ChevronLeft size={15}/> Previous</button><button className="button secondary small" disabled={page >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))}>Next <ChevronRight size={15}/></button></div></div></section>}
+    {tab === 'Audit log' && <section className="card directory admin-panel"><div className="directory-head"><div><h2>Audit log</h2><p>Recorded API changes and security outcomes for this institution.</p></div><span className="badge neutral">{auditTotal} events</span></div><div className="directory-controls"><label className="searchbox directory-search"><Search size={16}/><input aria-label="Search audit events" placeholder="Search actor, action or target" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }}/></label><select className="select-small" aria-label="Filter audit outcome" value={auditFilter} onChange={(event) => { setAuditFilter(event.target.value); setPage(1) }}><option>All events</option><option>Success</option><option>Blocked</option><option>Failed</option></select></div>{auditError && <div className="admin-permission-error" role="alert">{auditError}<button className="button secondary small" onClick={() => { setAuditLoading(true); void loadAuditEvents({ page, pageSize, search: query, outcome: auditFilter }).then((result) => { setAudit(result.events); setAuditTotal(result.total); setAuditPages(result.pages); setAuditError('') }).catch((error: unknown) => setAuditError(error instanceof Error ? error.message : 'Could not load audit events.')).finally(() => setAuditLoading(false)) }}>Retry</button></div>}<div className="table-scroll"><table><thead><tr><th>ACTOR</th><th>EVENT</th><th>TARGET</th><th>DETAILS</th><th>TIME (UTC)</th><th>OUTCOME</th></tr></thead><tbody>{audit.map((event) => <tr key={event.id}><td><b>{event.actorName}</b><small className="audit-actor-email">{event.actorEmail}</small></td><td title={event.requestId ? `Request ${event.requestId}` : undefined}>{event.action}</td><td>{event.target}</td><td>{event.details?.changedFields?.length ? `Fields: ${event.details.changedFields.join(", ")}` : "—"}</td><td>{new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(event.createdAt))}</td><td><span className={`badge ${event.outcome === 'Success' ? 'success' : 'pending'}`}>{event.outcome} Ãƒâ€šÃ‚Â· {event.httpStatus}</span></td></tr>)}</tbody></table>{auditLoading && <div className="empty" role="status">Loading audit events...</div>}{!auditLoading && !auditError && audit.length === 0 && <div className="empty">No audit events match these filters.</div>}</div><div className="pagination"><span>Showing {audit.length ? (page - 1) * pageSize + 1 : 0}-{Math.min(page * pageSize, auditTotal)} of {auditTotal} audit events</span><div><button className="button secondary small" disabled={page <= 1 || auditLoading} onClick={() => setPage((current) => Math.max(1, current - 1))}><ChevronLeft size={15}/> Previous</button><button className="button secondary small" disabled={page >= auditPages || auditLoading} onClick={() => setPage((current) => Math.min(auditPages, current + 1))}>Next <ChevronRight size={15}/></button></div></div></section>}
 
     {viewingAccount && <div className="modal-backdrop" onClick={() => setViewingAccount(null)}><section ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="account-view-title" onClick={(event) => event.stopPropagation()}><div className="modal-head"><div><h2 id="account-view-title">Institution user</h2><p>Account and access summary.</p></div><button className="icon-button" onClick={() => setViewingAccount(null)} aria-label="Close user details"><X size={18}/></button></div><dl className="record-details"><div><dt>Name</dt><dd>{viewingAccount.name}</dd></div><div><dt>User ID</dt><dd>{viewingAccount.id}</dd></div><div><dt>Email</dt><dd>{viewingAccount.email}</dd></div><div><dt>Role</dt><dd>{viewingAccount.role}</dd></div><div><dt>Status</dt><dd>{viewingAccount.status}</dd></div></dl><div className="modal-actions"><button className="button secondary" onClick={() => setViewingAccount(null)}>Close</button></div></section></div>}
         {roleDialog && <div className="modal-backdrop" onClick={() => setRoleDialog(null)}><section ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="role-dialog-title" onClick={(event) => event.stopPropagation()}><div className="modal-head"><div><h2 id="role-dialog-title">{roleDialog === 'create' ? 'Add institution role' : 'Rename role'}</h2><p>{roleDialog === 'create' ? 'Custom roles can be assigned to members and given system tab permissions.' : roleBeingEdited?.builtIn ? 'Change the display name for this system role. Its access rules and member assignments stay connected.' : 'Update the name shown for this custom role.'}</p></div><button className="icon-button" aria-label="Close dialog" onClick={() => setRoleDialog(null)}><X size={18}/></button></div><label className="form-label">Role name<input autoFocus maxLength={60} value={roleName} onChange={(event) => setRoleName(event.target.value)} placeholder="e.g. Student Affairs Officer"/></label><div className="modal-actions"><button className="button secondary" onClick={() => setRoleDialog(null)}>Cancel</button><button className="button primary" disabled={roleSaving || roleName.trim().length < 2} onClick={() => void saveRole()}>{roleSaving ? 'Saving...' : roleDialog === 'create' ? 'Add role' : 'Save changes'}</button></div></section></div>}
         {addOpen && <div className="modal-backdrop" onClick={() => setAddOpen(false)}><section ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="add-user-title" onClick={(event) => event.stopPropagation()}><div className="modal-head"><div><h2 id="add-user-title">Invite institution member</h2><p>They receive a secure link to create their institution account. They will appear in the directory after accepting.</p></div><button className="icon-button" aria-label="Close dialog" onClick={() => setAddOpen(false)}><X size={18}/></button></div><label className="form-label">Email address<input autoFocus type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@institution.edu.ng"/></label><label className="form-label">Institution role<select value={newRole} onChange={(event) => setNewRole(event.target.value as Role)}>{assignableRoles.map((item) => <option key={item} value={item}>{roleDefinitions.find((definition) => definition.key === item)?.name ?? item}</option>)}</select></label><div className="modal-actions"><button className="button secondary" onClick={() => setAddOpen(false)}>Cancel</button><button className="button primary" onClick={() => void addUser()}>Send invitation</button></div></section></div>}
-    <span className="admin-footer"><Users size={14}/> {savedSettings.institution || 'Institution'}  - User management, roles and institution settings are API driven; the audit log still contains sample entries.</span>
+    <span className="admin-footer"><Users size={14}/> {savedSettings.institution || 'Institution'}  - User management, roles and institution settings are API driven; the audit log records administrative API activity.</span>
   </div>
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowDownLeft, Check, ChevronLeft, ChevronRight, Copy, CreditCard, Download, Eye, ExternalLink, Plus, Search, Users, X, Power, MoreHorizontal } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -18,6 +18,7 @@ export default function AdmissionsPage() {
   const [records, setRecords] = useState<AdmissionApplication[]>([])
   const [cycles, setCycles] = useState<ApplicationCycle[]>([])
   const [availableProgrammes, setAvailableProgrammes] = useState<string[]>([])
+  const requestVersion = useRef(0)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All applications')
   const [page, setPage] = useState(1)
@@ -38,21 +39,24 @@ export default function AdmissionsPage() {
   const cycleDialogRef = useDialogAccessibility(cycleDialogOpen, () => setCycleDialogOpen(false))
   const cycleActionDialogRef = useDialogAccessibility(actionCycle !== null, () => setActionCycle(null))
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
+    const version = ++requestVersion.current
+    setLoadError('')
     try {
       const data = await loadAdmissionDashboard()
+      if (version !== requestVersion.current) return
       setRecords(data.applications)
       setCycles(data.cycles)
       setAvailableProgrammes(data.programmes)
       setSelectedProgrammes((current) => current.filter((programme) => data.programmes.includes(programme)))
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Could not load admissions data.')
+      if (version === requestVersion.current) setLoadError(error instanceof Error ? error.message : 'Could not load admissions data.')
     } finally {
-      setLoading(false)
+      if (version === requestVersion.current) setLoading(false)
     }
-  }
+  }, [])
 
-  useEffect(() => { void refresh() }, [])
+  useEffect(() => { void refresh(); return () => { requestVersion.current += 1 } }, [refresh])
 
   const filtered = useMemo(() => records.filter((applicant) =>
     `${applicant.name} ${applicant.id} ${applicant.programme} ${applicant.email}`.toLowerCase().includes(query.trim().toLowerCase())

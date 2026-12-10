@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, Bell, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, Filter, Plus, Search, Wallet, X, ReceiptText } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeading } from '@/shared/PageHeading'
 import { useDialogAccessibility } from '@/lib/useDialogAccessibility'
-import { createFinanceInvoice, loadFinanceAccounts, loadFinanceDashboard, loadFinanceInvoices, loadFinanceTransactions, recordFinancePayment, type FinanceAccount, type FinanceDashboard, type FinanceInvoice, type FinanceTransaction } from './finance-api'
+import { createFinanceInvoice, loadFinanceAccounts, loadFinanceDashboard, loadFinanceLedgerPrefix, recordFinancePayment, type FinanceAccount, type FinanceDashboard, type FinanceInvoice, type FinanceTransaction } from './finance-api'
 import './finance-page.css'
 
 type FinanceTab = 'Student accounts' | 'Transactions & invoices'
@@ -19,6 +19,7 @@ export default function FinancePage() {
   const [accounts, setAccounts] = useState<FinanceAccount[]>([])
   const [accountTotal, setAccountTotal] = useState(0)
   const [accountPages, setAccountPages] = useState(1)
+  const [ledgerTotal, setLedgerTotal] = useState(0)
   const [transactions, setTransactions] = useState<FinanceTransaction[]>([])
   const [invoices, setInvoices] = useState<FinanceInvoice[]>([])
   const [tab, setTab] = useState<FinanceTab>('Student accounts')
@@ -28,6 +29,7 @@ export default function FinancePage() {
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
+  const requestVersion = useRef(0)
   const [saving, setSaving] = useState(false)
   const [invoiceOpen, setInvoiceOpen] = useState(false)
   const [paymentAccount, setPaymentAccount] = useState<FinanceAccount | null>(null)
@@ -48,31 +50,33 @@ export default function FinancePage() {
   const dialogRef = useDialogAccessibility(invoiceOpen || paymentAccount !== null || paymentInvoice !== null || detailAccount !== null, () => { setInvoiceOpen(false); setPaymentAccount(null); setPaymentInvoice(null); setDetailAccount(null) })
 
   const refresh = useCallback(async () => {
+    const version = ++requestVersion.current
     setLoading(true); setLoadError('')
     try {
-      const [metrics, accountResult, txResult, invoiceResult] = await Promise.all([
+      const [metrics, accountResult, ledger] = await Promise.all([
         loadFinanceDashboard(),
         loadFinanceAccounts({ search: query, owingOnly, page, pageSize }),
-        loadFinanceTransactions({ search: query, ...(status === 'All statuses' || status === 'Invoice open' || status === 'Partially paid' ? {} : { status: status.toUpperCase() }), page: 1, pageSize: 100 }),
-        loadFinanceInvoices({ search: query, page: 1, pageSize: 100 }),
+        tab === 'Transactions & invoices' ? loadFinanceLedgerPrefix({ search: query, status, limit: page * pageSize }) : Promise.resolve({ transactions: [], invoices: [], total: 0 }),
       ])
-      setSummary(metrics); setAccounts(accountResult.accounts); setAccountTotal(accountResult.total); setAccountPages(Math.max(1, accountResult.totalPages)); setTransactions(txResult.transactions); setInvoices(invoiceResult.invoices)
-    } catch (error) { setLoadError(error instanceof Error ? error.message : 'Could not load finance records.') }
-    finally { setLoading(false) }
-  }, [query, owingOnly, page, status])
-  useEffect(() => { void refresh() }, [refresh])
+      if (version !== requestVersion.current) return
+      setSummary(metrics); setAccounts(accountResult.accounts); setAccountTotal(accountResult.total); setAccountPages(Math.max(1, accountResult.totalPages)); setTransactions(ledger.transactions); setInvoices(ledger.invoices); setLedgerTotal(ledger.total)
+    } catch (error) { if (version === requestVersion.current) setLoadError(error instanceof Error ? error.message : 'Could not load finance records.') }
+    finally { if (version === requestVersion.current) setLoading(false) }
+  }, [query, owingOnly, page, status, tab])
+  useEffect(() => { void refresh(); return () => { requestVersion.current += 1 } }, [refresh])
   useEffect(() => {
     if (!invoiceOpen) return
-    const timer = window.setTimeout(() => { void loadFinanceAccounts({ search: studentSearch, page: 1, pageSize: 50 }).then((result) => setInvoiceStudentOptions(result.accounts)).catch(() => setInvoiceStudentOptions([])) }, 200)
-    return () => window.clearTimeout(timer)
+    let active = true
+    const timer = window.setTimeout(() => { void loadFinanceAccounts({ search: studentSearch, page: 1, pageSize: 50 }).then((result) => { if (active) setInvoiceStudentOptions(result.accounts) }).catch(() => { if (active) setInvoiceStudentOptions([]) }) }, 200)
+    return () => { active = false; window.clearTimeout(timer) }
   }, [invoiceOpen, studentSearch])
 
   const rows = useMemo<Row[]>(() => [
     ...transactions.map((item) => ({ kind: 'transaction' as const, id: item.id, studentName: item.name, studentId: item.studentId, purpose: item.purpose, amount: item.amount, currency: item.currency, status: item.status, time: item.time, receiptAvailable: item.receiptAvailable, reference: item.reference })),
     ...invoices.filter((item) => item.status !== 'PAID' && item.status !== 'VOID').map((item) => ({ kind: 'invoice' as const, id: item.id, studentName: item.studentName, studentId: item.studentId, purpose: `${item.purpose} · ${item.invoiceNumber}`, amount: item.amount, balance: item.balance, currency: item.currency, status: item.status === 'PARTIALLY_PAID' ? 'Partially paid' : 'Invoice open', time: item.createdAt, receiptAvailable: false as const, reference: item.invoiceNumber })),
   ].sort((a, b) => b.time.localeCompare(a.time)), [transactions, invoices])
-  const visibleRows = rows.filter((row) => `${row.studentName} ${row.studentId ?? ''} ${row.purpose} ${row.reference}`.toLowerCase().includes(query.trim().toLowerCase()) && (status === 'All statuses' || row.status.toLowerCase() === status.toLowerCase()))
-  const pages = Math.max(1, Math.ceil(visibleRows.length / pageSize))
+  const visibleRows = rows
+  const pages = Math.max(1, Math.ceil(ledgerTotal / pageSize))
   const visibleRowsPage = visibleRows.slice((page - 1) * pageSize, page * pageSize)
   const accountRows = accounts
   const exportCsv = () => {
@@ -126,7 +130,7 @@ export default function FinancePage() {
       <div className="directory-controls"><label className="searchbox directory-search"><Search size={16}/><input aria-label="Search finance records" placeholder={tab === 'Student accounts' ? 'Search student, ID or programme' : 'Search student, reference or payment'} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }}/></label>{tab === 'Student accounts' ? <label className="finance-overdue-toggle"><input type="checkbox" checked={owingOnly} onChange={(event) => { setOwingOnly(event.target.checked); setPage(1) }}/> Owing a balance only</label> : <select className="select-small" aria-label="Filter transactions by status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }}><option>All statuses</option><option>Successful</option><option>Pending</option><option>Failed</option><option>Refunded</option><option>Invoice open</option><option>Partially paid</option></select>}</div>
       {loadError && <div className="empty" role="alert">{loadError} <button className="text-link" onClick={() => void refresh()}>Try again</button></div>}
       {loading && !loadError ? <div className="empty">Loading finance records…</div> : tab === 'Student accounts' ? <div className="table-scroll"><table><thead><tr><th>STUDENT</th><th>PROGRAMME / LEVEL</th><th>PAYMENTS RECEIVED</th><th>AMOUNT OWED</th><th>ACCOUNT</th><th>ACTIONS</th></tr></thead><tbody>{accountRows.map((account) => <tr key={account.id}><td><b>{account.name}</b><small>{account.studentId} · {account.email}</small></td><td>{account.programme}<small>{account.level}</small></td><td>{money(account.paid, account.currency)}<small>{account.paymentCount} confirmed payment{account.paymentCount === 1 ? '' : 's'}</small></td><td className={account.balance > 0 ? 'finance-amount-due' : 'amount'}>{money(account.balance, account.currency)}{account.balance > 0 && <small>Outstanding</small>}</td><td><span className={`badge ${account.balance > 0 ? 'pending' : 'success'}`}>{account.balance > 0 ? 'Payment due' : 'Clear'}</span></td><td><div className="row-actions"><button className="icon-button" aria-label={`View account for ${account.name}`} onClick={() => setDetailAccount(account)}><Eye size={15}/></button>{account.balance > 0 && <><button className="button secondary small" onClick={() => sendReminder(account)}><Bell size={13}/> Remind</button><button className="button secondary small" onClick={() => openPayment(account)}><ReceiptText size={13}/> Record payment</button></>}</div></td></tr>)}</tbody></table>{!accountRows.length && !loadError && <div className="empty">No student accounts match these filters.</div>}</div> : <div className="table-scroll"><table><thead><tr><th>STUDENT</th><th>REFERENCE</th><th>PAYMENT FOR</th><th>AMOUNT</th><th>STATUS</th><th>TIME</th><th>ACTION</th></tr></thead><tbody>{visibleRowsPage.map((row) => <tr key={`${row.kind}-${row.id}`}><td><b>{row.studentName}</b><small>{row.studentId ?? 'Applicant account'}</small></td><td>{row.reference}</td><td>{row.purpose}</td><td className="amount">{money(row.kind === 'invoice' ? row.balance : row.amount, row.currency)}{row.kind === 'invoice' && <small>remaining of {money(row.amount, row.currency)}</small>}</td><td><span className={`badge ${row.status === 'Successful' ? 'success' : 'pending'}`}>{row.status}</span></td><td className="muted">{new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(row.time))}</td><td className="row-actions">{row.kind === 'invoice' ? <button className="button secondary small" onClick={() => void payInvoice(row.id)}>Record payment</button> : <>{row.receiptAvailable && <button className="button secondary small" onClick={() => navigate(`/finance/transaction/${row.id}`)}><ReceiptText size={14}/> Receipt</button>}<button className="icon-button" aria-label={`View transaction ${row.reference}`} onClick={() => navigate(`/finance/transaction/${row.id}`)}><Eye size={15}/></button></>}</td></tr>)}</tbody></table>{!visibleRowsPage.length && !loadError && <div className="empty">No payments or invoices match these filters.</div>}</div>}
-      <div className="pagination"><span>Page {page} of {tab === 'Student accounts' ? accountPages : pages} · {tab === 'Student accounts' ? accountTotal : visibleRows.length} records</span><div><button className="button secondary small" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))}><ChevronLeft size={15}/> Previous</button><button className="button secondary small" disabled={loading || (tab === 'Student accounts' ? page >= accountPages : page >= pages)} onClick={() => setPage((current) => current + 1)}>Next <ChevronRight size={15}/></button></div></div>
+      <div className="pagination"><span>Page {page} of {tab === 'Student accounts' ? accountPages : pages} · {tab === 'Student accounts' ? accountTotal : ledgerTotal} records</span><div><button className="button secondary small" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))}><ChevronLeft size={15}/> Previous</button><button className="button secondary small" disabled={loading || (tab === 'Student accounts' ? page >= accountPages : page >= pages)} onClick={() => setPage((current) => current + 1)}>Next <ChevronRight size={15}/></button></div></div>
     </section>
 
     {invoiceOpen && <div className="modal-backdrop" onClick={() => setInvoiceOpen(false)}><section ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="invoice-dialog-title" onClick={(event) => event.stopPropagation()}><div className="modal-head"><div><h2 id="invoice-dialog-title">Create student invoice</h2><p>Creates a durable invoice and adds the amount to the student balance.</p></div><button className="icon-button" onClick={() => setInvoiceOpen(false)} aria-label="Close dialog"><X size={18}/></button></div><label className="form-label">Find student<input autoFocus value={studentSearch} onChange={(event) => setStudentSearch(event.target.value)} placeholder="Search name, student number or email"/></label><label className="form-label">Student<select value={studentNumber} onChange={(event) => setStudentNumber(event.target.value)}><option value="">Choose a student</option>{invoiceStudentOptions.map((item) => <option key={item.id} value={item.studentId}>{item.name} · {item.studentId}</option>)}</select></label><label className="form-label">Invoice for<select value={purpose} onChange={(event) => setPurpose(event.target.value)}><option>Tuition fee</option><option>Acceptance fee</option><option>Accommodation</option><option>Examination fee</option><option>Other fee</option></select></label><label className="form-label">Description<input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Fee details shown on the receipt"/></label><label className="form-label">Amount ({currencyLabel(summary?.currency)})<input type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="e.g. 250000"/></label><label className="form-label">Due date<input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)}/></label><div className="modal-actions"><button className="button secondary" onClick={() => setInvoiceOpen(false)}>Cancel</button><button className="button primary" disabled={saving} onClick={() => void submitInvoice()}>{saving ? 'Saving…' : 'Create invoice'}</button></div></section></div>}

@@ -22,6 +22,34 @@ export const loadFinanceDashboard = async () => read<FinanceDashboard>(await aut
 export const loadFinanceAccounts = async (query: Record<string, string | number | boolean | undefined> = {}) => read<{ accounts: FinanceAccount[]; total: number; page: number; pageSize: number; totalPages: number }>(await authenticatedRequest(`/finance/accounts?${params({ page: 1, pageSize: 100, ...query })}`), 'Could not load student accounts')
 export const loadFinanceTransactions = async (query: Record<string, string | number | undefined> = {}) => read<{ transactions: FinanceTransaction[]; total: number; page: number; pageSize: number; totalPages: number }>(await authenticatedRequest(`/finance/transactions?${params({ page: 1, pageSize: 100, ...query })}`), 'Could not load transactions')
 export const loadFinanceInvoices = async (query: Record<string, string | number | undefined> = {}) => read<{ invoices: FinanceInvoice[]; total: number; page: number; pageSize: number; totalPages: number }>(await authenticatedRequest(`/finance/invoices?${params({ page: 1, pageSize: 100, ...query })}`), 'Could not load invoices')
+
+type FinancePage<T> = { items: T[]; total: number }
+type FinancePageResponse<T> = { items: T[]; total: number; totalPages: number }
+async function loadFinancePrefix<T>(load: (query: Record<string, string | number | undefined>) => Promise<FinancePageResponse<T>>, limit: number): Promise<FinancePage<T>> {
+  const pageSize = Math.min(100, Math.max(1, limit))
+  const first = await load({ page: 1, pageSize })
+  const items = [...first.items]
+  const pagesNeeded = Math.min(first.totalPages, Math.ceil(limit / pageSize))
+  for (let page = 2; page <= pagesNeeded; page += 1) {
+    const result = await load({ page, pageSize })
+    items.push(...result.items)
+  }
+  return { items: items.slice(0, limit), total: first.total }
+}
+
+export async function loadFinanceLedgerPrefix(query: { search: string; status: string; limit: number }) {
+  const paymentStatuses = ['Successful', 'Pending', 'Failed', 'Refunded']
+  const invoiceStatuses = ['Invoice open', 'Partially paid']
+  const paymentStatus = paymentStatuses.includes(query.status) ? query.status.toUpperCase() : undefined
+  const invoiceStatus = query.status === 'Invoice open' ? 'OPEN' : query.status === 'Partially paid' ? 'PARTIALLY_PAID' : undefined
+  const includePayments = !invoiceStatuses.includes(query.status)
+  const includeInvoices = !paymentStatuses.includes(query.status)
+  const [payments, invoices] = await Promise.all([
+    includePayments ? loadFinancePrefix<FinanceTransaction>(async (filters) => { const result = await loadFinanceTransactions({ ...filters, search: query.search, status: paymentStatus }); return { items: result.transactions, total: result.total, totalPages: result.totalPages } }, query.limit) : Promise.resolve({ items: [], total: 0 }),
+    includeInvoices ? loadFinancePrefix<FinanceInvoice>(async (filters) => { const result = await loadFinanceInvoices({ ...filters, search: query.search, status: invoiceStatus }); return { items: result.invoices, total: result.total, totalPages: result.totalPages } }, query.limit) : Promise.resolve({ items: [], total: 0 }),
+  ])
+  return { transactions: payments.items, invoices: invoices.items, total: payments.total + invoices.total }
+}
 export const createFinanceInvoice = async (input: Record<string, unknown>) => read<FinanceInvoice>(await authenticatedRequest('/finance/invoices', { method: 'POST', body: JSON.stringify(input) }), 'Could not create invoice')
 export const recordFinancePayment = async (input: Record<string, unknown>) => read<{ id: string; receipt: FinanceReceipt }>(await authenticatedRequest('/finance/payments/manual', { method: 'POST', body: JSON.stringify(input) }), 'Could not record payment')
 export const loadFinanceTransaction = async (id: string) => read<FinanceTransaction & { receipt: FinanceReceipt | null; notes: string | null; createdAt: string; capturedBy: { name: string; email: string } | null }>(await authenticatedRequest(`/finance/transactions/${encodeURIComponent(id)}`), 'Could not load transaction')

@@ -97,7 +97,8 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
   const method = (init.method ?? 'GET').toUpperCase()
   const pathname = path.split('?')[0] ?? path
   const cacheKey = requestCacheKey(auth.user.id, path)
-  if (method === 'GET') {
+  const skipMemoryCache = pathname === '/auth/audit-log'
+  if (method === 'GET' && !skipMemoryCache) {
     const cached = responseCache.get(cacheKey)
     if (cached && cached.expiresAt > Date.now()) return cached.response.clone()
     if (cached) responseCache.delete(cacheKey)
@@ -132,8 +133,9 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
       if (oldest === undefined) break
       responseCache.delete(oldest)
     }
-  } else if (method !== 'GET' && response.ok) {
-    invalidateResponseCache(path)
+  } else if (method !== 'GET') {
+    if (response.ok) invalidateResponseCache(path)
+    window.dispatchEvent(new Event('cesmas:api-mutation-complete'))
   }
   return response
   } finally {

@@ -1,4 +1,8 @@
 .profile-menu-wrap{position:relative}
+.brand-copy{min-width:0;flex:1;overflow:hidden}
+.brand-copy b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brand-copy small{letter-spacing:1.4px}
+.audit-actor-email{display:block;margin-top:3px;color:var(--muted);font-size:10px;font-weight:400}
 .profile-menu-wrap .top-avatar{border:0;cursor:pointer}
 .profile-pop{width:250px;display:flex;flex-direction:column;gap:5px;font-size:12px}
 .profile-pop>b,.profile-pop>p,.profile-pop>label,.profile-pop>select,.profile-pop>button{font-size:inherit}

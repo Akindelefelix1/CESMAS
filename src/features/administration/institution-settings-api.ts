@@ -1,5 +1,7 @@
 import { authenticatedRequest } from '@/features/auth/api-auth'
 
+export const institutionBrandingChangedEvent = 'cesmas:institution-branding-changed'
+
 export type InstitutionSettings = {
   institution: string
   academicSession: string
@@ -21,5 +23,7 @@ export async function loadInstitutionSettings(): Promise<InstitutionSettings> {
 }
 
 export async function saveInstitutionSettings(settings: InstitutionSettings): Promise<InstitutionSettings> {
-  return read(await authenticatedRequest('/auth/institution-settings', { method: 'PATCH', body: JSON.stringify(settings) }), 'Could not save institution settings.')
+  const saved = await read(await authenticatedRequest('/auth/institution-settings', { method: 'PATCH', body: JSON.stringify(settings) }), 'Could not save institution settings.')
+  window.dispatchEvent(new Event(institutionBrandingChangedEvent))
+  return saved
 }
