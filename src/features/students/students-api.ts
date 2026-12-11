@@ -1,6 +1,8 @@
 import { authenticatedRequest } from '@/features/auth/api-auth'
 import type { Student } from '@/types'
 
+export type StudentProgrammeOption = { name: string; type: 'Academic' | 'Professional'; durationValue?: number; durationUnit?: 'Weeks' | 'Months' }
+
 export type StudentRecord = Omit<Student, 'balance'> & {
   balance: number | null
   email: string
@@ -29,6 +31,7 @@ export type StudentList = {
   totalPages: number
   summary: { total: number; active: number; pending: number }
   programmes: string[]
+  programmeOptions: StudentProgrammeOption[]
   permissions: { canManage: boolean; canExport: boolean }
 }
 

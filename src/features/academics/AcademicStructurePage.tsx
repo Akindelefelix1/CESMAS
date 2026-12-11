@@ -30,6 +30,9 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
   const [unitId, setUnitId] = useState('')
   const [parentUnitId, setParentUnitId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
+  const [programmeType, setProgrammeType] = useState<'Academic' | 'Professional'>('Academic')
+  const [programmeDuration, setProgrammeDuration] = useState('12')
+  const [programmeDurationUnit, setProgrammeDurationUnit] = useState<'Weeks' | 'Months'>('Weeks')
   const [tutorUserId, setTutorUserId] = useState('')
   const [tutorMembers, setTutorMembers] = useState<InstitutionMember[]>([])
   const [inviteEmail, setInviteEmail] = useState('')
@@ -96,6 +99,9 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     setUnitId('')
     setParentUnitId('')
     setDepartmentId('')
+    setProgrammeType('Academic')
+    setProgrammeDuration('12')
+    setProgrammeDurationUnit('Weeks')
   }
 
   function openDialog(recordKind: RecordKind, record?: AcademicRecord) {
@@ -108,12 +114,18 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     setParentUnitId(recordKind === 'unit' && record && 'parentUnitId' in record ? record.parentUnitId ?? '' : '')
     setUnitId(recordKind !== 'unit' && record && 'unitId' in record ? record.unitId ?? '' : '')
     setDepartmentId(recordKind === 'programme' && record && 'departmentId' in record ? record.departmentId ?? '' : '')
+    const programme = recordKind === 'programme' && record && 'name' in record ? record as AcademicProgramme : undefined
+    setProgrammeType(programme?.type === 'Professional' ? 'Professional' : 'Academic')
+    setProgrammeDuration(String(programme?.durationValue ?? 12))
+    setProgrammeDurationUnit(programme?.durationUnit === 'Months' ? 'Months' : 'Weeks')
   }
 
   async function saveRecord() {
     if (!kind || !canManage || loading || loadError || saving) return
     const cleanName = name.trim()
     if (cleanName.length < 2) { toast.error('Enter a name with at least 2 characters.'); return }
+    const parsedDuration = Number(programmeDuration)
+    if (kind === 'programme' && programmeType === 'Professional' && (!Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > 120)) { toast.error('Set a professional programme duration from 1 to 120 weeks or months.'); return }
     const records = kind === 'unit' ? structure.units : kind === 'department' ? structure.departments : structure.programmes
     if (records.some((record) => record.id !== editingId && record.name.trim().toLowerCase() === cleanName.toLowerCase())) {
       toast.error(`A ${kind} with this name already exists.`)
@@ -134,6 +146,9 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     }
     const updateProgramme = (programme: AcademicProgramme): AcademicProgramme => {
       const updated = { ...programme, name: cleanName }
+      updated.type = programmeType
+      if (programmeType === 'Professional') { updated.durationValue = parsedDuration; updated.durationUnit = programmeDurationUnit }
+      else { delete updated.durationValue; delete updated.durationUnit }
       if (departmentId) updated.departmentId = departmentId
       else delete updated.departmentId
       if (!departmentId && unitId) updated.unitId = unitId
@@ -150,7 +165,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
             : [{ id, name: cleanName, ...(unitId ? { unitId } : {}) }, ...structure.departments] }
         : { ...structure, programmes: editingId
             ? structure.programmes.map((programme) => programme.id === id ? updateProgramme(programme) : programme)
-            : [{ id, name: cleanName, ...(departmentId ? { departmentId } : {}), ...(!departmentId && unitId ? { unitId } : {}) }, ...structure.programmes] }
+            : [{ id, name: cleanName, type: programmeType, ...(programmeType === 'Professional' ? { durationValue: parsedDuration, durationUnit: programmeDurationUnit } : {}), ...(departmentId ? { departmentId } : {}), ...(!departmentId && unitId ? { unitId } : {}) }, ...structure.programmes] }
     if (kind === 'programme' && editingId) {
       const previousName = structure.programmes.find((programme) => programme.id === editingId)?.name
       if (previousName && previousName !== cleanName) {
@@ -227,7 +242,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
   function renderProgramme(programme: AcademicProgramme): ReactNode {
     return <div className="academic-tree-row programme" key={programme.id}>
       <span className="academic-record-icon green"><BookOpen size={15}/></span>
-      <span className="academic-tree-copy"><b>{programme.name}</b><small>Programme</small></span>
+      <span className="academic-tree-copy"><b>{programme.name}</b><small>{programme.type === 'Professional' ? `Professional · ${programme.durationValue} ${programme.durationUnit?.toLowerCase() ?? 'weeks'}` : 'Academic programme'}</small></span>
       {recordActions('programme', programme)}
     </div>
   }
@@ -351,7 +366,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
       <label className="form-label">{kind === 'unit' ? 'Unit name' : kind === 'department' ? 'Department name' : 'Programme name'}<input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={kind === 'unit' ? 'e.g. Faculty of Science' : kind === 'department' ? 'e.g. Department of Computing' : 'e.g. Computer Science'}/></label>
       {kind === 'unit' && <><label className="form-label">Unit type<input list="academic-unit-types" value={unitType} onChange={(event) => setUnitType(event.target.value)} placeholder="Faculty, College, School…"/><datalist id="academic-unit-types">{['Faculty', 'College', 'School', 'Institute', 'Centre'].map((type) => <option key={type} value={type}/>)}</datalist></label><label className="form-label">Parent unit<select value={parentUnitId} onChange={(event) => setParentUnitId(event.target.value)}><option value="">Top-level unit</option>{unitOptions.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select></label></>}
       {kind === 'department' && <label className="form-label">Organizational unit<select value={unitId} onChange={(event) => setUnitId(event.target.value)}><option value="">Institution-wide department</option>{structure.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select></label>}
-      {kind === 'programme' && <><label className="form-label">Department<select value={departmentId} onChange={(event) => { setDepartmentId(event.target.value); if (event.target.value) setUnitId('') }}><option value="">No department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label><label className="form-label">Organizational unit<select value={unitId} disabled={Boolean(departmentId)} onChange={(event) => setUnitId(event.target.value)}><option value="">Institution-wide programme</option>{structure.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select>{selectedUnit && <small className="academic-parent-note">This programme will appear under {selectedUnit.name}.</small>}</label></>}
+      {kind === 'programme' && <><label className="form-label">Programme type<select value={programmeType} onChange={(event) => setProgrammeType(event.target.value as 'Academic' | 'Professional')}><option>Academic</option><option>Professional</option></select><small>{programmeType === 'Professional' ? 'Short professional programmes are not assigned academic levels.' : 'Academic programmes use standard levels such as 100 Level and 200 Level.'}</small></label>{programmeType === 'Professional' && <div className="academic-programme-duration"><label className="form-label">Programme duration<input type="number" required min="1" max="120" step="1" value={programmeDuration} onChange={(event) => setProgrammeDuration(event.target.value)}/></label><label className="form-label">Duration unit<select value={programmeDurationUnit} onChange={(event) => setProgrammeDurationUnit(event.target.value as 'Weeks' | 'Months')}><option>Weeks</option><option>Months</option></select></label></div>}<label className="form-label">Department<select value={departmentId} onChange={(event) => { setDepartmentId(event.target.value); if (event.target.value) setUnitId('') }}><option value="">No department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label><label className="form-label">Organizational unit<select value={unitId} disabled={Boolean(departmentId)} onChange={(event) => setUnitId(event.target.value)}><option value="">Institution-wide programme</option>{structure.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select>{selectedUnit && <small className="academic-parent-note">This programme will appear under {selectedUnit.name}.</small>}</label></>}
       <div className="modal-actions"><button className="button secondary" onClick={closeDialog}>Cancel</button><button className="button primary" onClick={() => void saveRecord()} disabled={saving || loading}>{saving ? 'Saving…' : editingId ? 'Save changes' : `Create ${kind === 'unit' ? 'unit' : kind}`}</button></div>
     </section></div>}
   </div>

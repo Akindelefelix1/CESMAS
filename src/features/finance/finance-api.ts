@@ -1,6 +1,6 @@
 import { authenticatedRequest } from '@/features/auth/api-auth'
 
-export type FinanceAccount = { id: string; studentId: string; name: string; email: string; phone: string | null; programme: string; level: string; status: string; balance: number; paid: number; paymentCount: number; currency: string; lastPaymentAt: string | null }
+export type FinanceAccount = { id: string; studentId: string; name: string; email: string; phone: string | null; programme: string; level: string | null; status: string; balance: number; paid: number; paymentCount: number; currency: string; lastPaymentAt: string | null }
 export type FinanceTransaction = { id: string; studentId: string | null; name: string; email: string | null; purpose: string; amount: number; currency: string; status: string; time: string; reference: string; receiptNumber: string | null; provider: string; method: string; invoiceNumber: string | null; receiptAvailable: boolean; academicSession: string | null }
 export type FinanceInvoice = { id: string; invoiceNumber: string; studentId: string; studentName: string; email: string; purpose: string; description: string; amount: number; paidAmount: number; balance: number; currency: string; status: string; dueDate: string | null; academicSession: string | null; createdAt: string }
 export type FinanceDashboard = { outstanding: number; collected: number; currency: string; studentsWithBalances: number; studentCount: number; pendingPayments: number; successfulPayments: number }

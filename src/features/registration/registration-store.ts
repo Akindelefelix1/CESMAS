@@ -6,7 +6,7 @@ export type CourseOffering = {
   code: string
   title: string
   programme: string
-  level: string
+  level: string | null
   semester: 'First semester' | 'Second semester'
   credits: number
   capacity: number
@@ -19,7 +19,7 @@ export type CourseRegistration = {
   studentId: string
   studentName: string
   programme: string
-  level: string
+  level: string | null
   courseId: string
   academicSession: string
   semester: CourseOffering['semester']

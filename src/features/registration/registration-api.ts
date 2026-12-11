@@ -17,12 +17,15 @@ export type RegistrationRow = CourseRegistration & {
   course: { code: string; title: string; credits: number }
 }
 
+export type ProgrammeOption = { name: string; type: 'Academic' | 'Professional'; durationValue?: number; durationUnit?: 'Weeks' | 'Months' }
+
 export type RegistrationDashboard = {
-  student: null | { id: string; recordId: string; name: string; email: string; programme: string; level: string; status: string }
+  student: null | { id: string; recordId: string; name: string; email: string; programme: string; level: string | null; status: string }
   offerings: RegistrationOffering[]
   registrations: RegistrationRow[]
   summary: { registrationCount: number; studentsRegistered: number; totalCredits: number }
   programmes: string[]
+  programmeOptions: ProgrammeOption[]
   levels: string[]
   sessions: string[]
   currentSession: string

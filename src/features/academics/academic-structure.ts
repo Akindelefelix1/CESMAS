@@ -2,7 +2,7 @@ import { authenticatedRequest, getApiAuth } from '@/features/auth/api-auth'
 
 export type AcademicUnit = { id: string; name: string; type: string; parentUnitId?: string }
 export type AcademicDepartment = { id: string; name: string; unitId?: string }
-export type AcademicProgramme = { id: string; name: string; departmentId?: string; unitId?: string }
+export type AcademicProgramme = { id: string; name: string; departmentId?: string; unitId?: string; type?: 'Academic' | 'Professional'; durationValue?: number; durationUnit?: 'Weeks' | 'Months' }
 export type AcademicStructure = { units: AcademicUnit[]; departments: AcademicDepartment[]; programmes: AcademicProgramme[] }
 export type TeachingOptions = { lectureTitles: string[]; cohorts: string[]; locations: string[] }
 export type AcademicStructureData = AcademicStructure & { tutorAssignments: ({ tutorUserId?: string; tutorName: string; programmes: string[]; fixedLectureTimes?: { id: string; title: string; programme: string; cohort: string; day: string; startTime: string; endTime: string; location: string }[] })[]; teachingOptions: TeachingOptions }
