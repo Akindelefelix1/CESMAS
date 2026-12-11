@@ -37,11 +37,11 @@
 
 
 /* Keep loading feedback aligned with the value it replaces. */
-.page[aria-busy="true"] :is(.metric-card .metric-value, .calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong, .office-hours-metrics > .card b, .count-pill),
+.page[aria-busy="true"] :is(.metric-card .metric-value, .calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong, .office-hours-metrics > .card b, .attendance-metrics > .card b, .deferment-metrics > .card b, .counselling-summary > .card b, .exam-summary > .card b, .library-summary b, .student-detail-stats > .student-stat strong, .counselling-requests .card-head > .badge.neutral, .count-pill),
 .metric-card[aria-busy="true"] .metric-value,
 .card[aria-busy="true"] .count-pill { position: relative; color: transparent !important; user-select: none; }
-.page[aria-busy="true"] :is(.calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong) { display: inline-block; }
-.page[aria-busy="true"] :is(.metric-card .metric-value, .calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong, .office-hours-metrics > .card b, .count-pill)::after,
+.page[aria-busy="true"] :is(.calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong, .attendance-metrics > .card b, .deferment-metrics > .card b, .counselling-summary > .card b, .exam-summary > .card b, .library-summary b, .student-detail-stats > .student-stat strong, .counselling-requests .card-head > .badge.neutral) { display: inline-block; }
+.page[aria-busy="true"] :is(.metric-card .metric-value, .calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong, .office-hours-metrics > .card b, .attendance-metrics > .card b, .deferment-metrics > .card b, .counselling-summary > .card b, .exam-summary > .card b, .library-summary b, .student-detail-stats > .student-stat strong, .counselling-requests .card-head > .badge.neutral, .count-pill)::after,
 .metric-card[aria-busy="true"] .metric-value::after,
 .card[aria-busy="true"] .count-pill::after {
   content: "";
@@ -57,4 +57,4 @@
   animation: cesmas-value-activity .7s linear infinite;
 }
 @keyframes cesmas-value-activity { to { rotate: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .page[aria-busy="true"] :is(.metric-card .metric-value, .calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong, .office-hours-metrics > .card b, .count-pill)::after, .metric-card[aria-busy="true"] .metric-value::after, .card[aria-busy="true"] .count-pill::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .page[aria-busy="true"] :is(.metric-card .metric-value, .calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong, .office-hours-metrics > .card b, .attendance-metrics > .card b, .deferment-metrics > .card b, .counselling-summary > .card b, .exam-summary > .card b, .library-summary b, .student-detail-stats > .student-stat strong, .counselling-requests .card-head > .badge.neutral, .count-pill)::after, .metric-card[aria-busy="true"] .metric-value::after, .card[aria-busy="true"] .count-pill::after { animation: none; } }

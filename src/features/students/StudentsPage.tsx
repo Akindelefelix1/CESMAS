@@ -56,7 +56,7 @@ export default function StudentsPage(_props: { role?: Role; actorName?: string }
     finally { if (requestVersionForCall === requestVersion.current) setLoading(false) }
   }, [query, status, programme, page])
   const selectedProgramme = programmeOptions.find((item) => item.name === newProgramme)
-  const isProfessionalProgramme = selectedProgramme?.type === 'Professional'
+  const isProfessionalProgramme = selectedProgramme?.type === 'Professional' || Boolean(editing && editing.programme === newProgramme && editing.level === null)
 
   useEffect(() => { void refresh() }, [refresh])
   useEffect(() => {
