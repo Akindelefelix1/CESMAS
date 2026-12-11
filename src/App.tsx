@@ -130,7 +130,34 @@ function App(){
 function PageHeading({eyebrow,title,description,actions}:{eyebrow?:string;title:string;description:string;actions?:React.ReactNode}){return <div className="page-heading"><div>{eyebrow&&<div className="eyebrow">{eyebrow}</div>}<h1>{title}</h1><p>{description}</p></div><div className="heading-actions">{actions}</div></div>}
 function Dashboard({role,actorName,onNavigate}:{role:Role;actorName:string;onNavigate:(path:string)=>void}){return role==='Institution Administrator'?<InstitutionDashboard actorName={actorName} onNavigate={onNavigate}/>:<Suspense fallback={<LoadingState label="Loading your dashboard..."/>}><RoleDashboard role={role} actorName={actorName} onNavigate={onNavigate}/></Suspense>}
 function useAcademicStructureSnapshot(){const [structure,setStructure]=useState(getAcademicStructure);useEffect(()=>{const refresh=(event:StorageEvent)=>{if(event.key===academicStructureStorageKey)setStructure(getAcademicStructure())};const changed=()=>setStructure(getAcademicStructure());window.addEventListener('storage',refresh);window.addEventListener(academicStructureChangedEvent,changed);return()=>{window.removeEventListener('storage',refresh);window.removeEventListener(academicStructureChangedEvent,changed)}},[]);return structure}
-function useCalendarEventsSnapshot(){const [events,setEvents]=useState<CalendarEvent[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState(false);useEffect(()=>{let active=true;const refresh=()=>{void loadCalendarEvents().then((result)=>{if(active){setEvents(result.events);setError(false)}}).catch(()=>{if(active)setError(true)}).finally(()=>{if(active)setLoading(false)})};refresh();const interval=window.setInterval(refresh,60_000);window.addEventListener('cesmas-calendar-changed',refresh);return()=>{active=false;window.clearInterval(interval);window.removeEventListener('cesmas-calendar-changed',refresh)}},[]);return {events,loading,error}}
+function useCalendarEventsSnapshot(){
+ const [events,setEvents]=useState<CalendarEvent[]>([]);
+ const [loading,setLoading]=useState(true);
+ const [error,setError]=useState(false);
+ useEffect(()=>{
+  let active=true;
+  let inFlight=false;
+  const refresh=()=>{
+   if(inFlight)return;
+   inFlight=true;
+   setLoading(true);
+   void loadCalendarEvents()
+    .then((result)=>{if(active){setEvents(result.events);setError(false)}})
+    .catch(()=>{if(active)setError(true)})
+    .finally(()=>{inFlight=false;if(active)setLoading(false)});
+  };
+  refresh();
+  const interval=window.setInterval(refresh,60_000);
+  window.addEventListener('cesmas-calendar-changed',refresh);
+  return()=>{
+   active=false;
+   window.clearInterval(interval);
+   window.removeEventListener('cesmas-calendar-changed',refresh);
+  };
+ },[]);
+ return {events,loading,error};
+}
+
 function RoleRestrictedPage({onNavigate}:{onNavigate:(path:string)=>void}){return <div className="page"><PageHeading eyebrow="ROLE PREVIEW" title="This workspace is not available for this role" description="Choose a workspace from your role menu or return to your dashboard." actions={<button className="button primary" onClick={()=>onNavigate('/')}>Return to dashboard <ArrowRight size={14}/></button>}/><section className="card module-main"><div className="module-icon"><ShieldCheck size={18}/></div><h2>Access is limited in this preview</h2><p>The current role only shows the pages needed for its work. Change the role preview in the sidebar to explore another workspace.</p></section></div>}
 function InstitutionDashboard({actorName,onNavigate}:{actorName:string;onNavigate:(path:string)=>void}){
  const [todayLabel] = useState(() => format(new Date(`${getInstitutionToday()}T12:00:00`), 'EEEE, d MMMM yyyy').toUpperCase());
@@ -143,11 +170,48 @@ function InstitutionDashboard({actorName,onNavigate}:{actorName:string;onNavigat
  const calendarEvents=calendarSnapshot.events;
  const [financeSummary,setFinanceSummary]=useState<FinanceDashboard|null>(null);
  const [recentPayments,setRecentPayments]=useState<FinanceTransaction[]>([]);
- const [paymentError,setPaymentError]=useState(false);const [paymentLoading,setPaymentLoading]=useState(true);const [financeLoading,setFinanceLoading]=useState(true);const [admissionLoading,setAdmissionLoading]=useState(true);
+ const [paymentError,setPaymentError]=useState(false);const [paymentLoading,setPaymentLoading]=useState(true);const [financeLoading,setFinanceLoading]=useState(true);const [admissionLoading,setAdmissionLoading]=useState(false);const [enrollmentSessionLoaded,setEnrollmentSessionLoaded]=useState('');
  const [admissionSummary,setAdmissionSummary]=useState<AdmissionSummary|null>(null);
  const [admissionError,setAdmissionError]=useState(false);
  const [dashboardError,setDashboardError]=useState(false);
- useEffect(()=>{let active=true;const refresh=()=>{setPaymentLoading(true);setFinanceLoading(true);setAdmissionLoading(Boolean(session));void Promise.allSettled([loadFinanceDashboard(),loadFinanceTransactions({status:'SUCCESSFUL',page:1,pageSize:5}),session?loadAdmissionSummary(session):Promise.resolve(null)]).then((results)=>{if(!active)return;const [summary,payments,admissionData]=results;const admission=admissionData.status==='fulfilled'?admissionData.value:null;setFinanceSummary(summary.status==='fulfilled'?summary.value:null);setFinanceLoading(false);setRecentPayments(payments.status==='fulfilled'?payments.value.transactions:[]);setPaymentLoading(false);setPaymentError(payments.status==='rejected');setAdmissionSummary(admission);setAdmissionLoading(false);setAdmissionError(Boolean(session)&&admissionData.status==='rejected');setDashboardError(summary.status==='rejected'&&payments.status==='rejected'&&(!session||admissionData.status==='rejected'))})};refresh();const interval=window.setInterval(refresh,60_000);for(const event of ['cesmas-finance-changed','cesmas-admissions-changed','cesmas-students-changed'])window.addEventListener(event,refresh);return()=>{active=false;window.clearInterval(interval);for(const event of ['cesmas-finance-changed','cesmas-admissions-changed','cesmas-students-changed'])window.removeEventListener(event,refresh)}},[session]);
+ useEffect(()=>{
+  let active=true;
+  let inFlight=false;
+  const refresh=()=>{
+   if(inFlight)return;
+   inFlight=true;
+   setPaymentLoading(true);
+   setFinanceLoading(true);
+   setAdmissionLoading(Boolean(session));
+   const summaryRequest=loadFinanceDashboard();
+   const paymentsRequest=loadFinanceTransactions({status:'SUCCESSFUL',page:1,pageSize:5});
+   const admissionRequest=session?loadAdmissionSummary(session):Promise.resolve(null);
+   void summaryRequest
+    .then((summary)=>{if(active)setFinanceSummary(summary)})
+    .catch(()=>{if(active)setFinanceSummary(null)})
+    .finally(()=>{if(active)setFinanceLoading(false)});
+   void paymentsRequest
+    .then((result)=>{if(active){setRecentPayments(result.transactions);setPaymentError(false)}})
+    .catch(()=>{if(active){setRecentPayments([]);setPaymentError(true)}})
+    .finally(()=>{if(active)setPaymentLoading(false)});
+   void admissionRequest
+    .then((summary)=>{if(active){setAdmissionSummary(summary);setAdmissionError(false)}})
+    .catch(()=>{if(active){setAdmissionSummary(null);setAdmissionError(true)}})
+    .finally(()=>{if(active)setAdmissionLoading(false)});
+   void Promise.allSettled([summaryRequest,paymentsRequest,admissionRequest]).then(([summary,payments,admission])=>{
+    if(active)setDashboardError(summary.status==='rejected'&&payments.status==='rejected'&&(!session||admission.status==='rejected'));
+    inFlight=false;
+   });
+  };
+  refresh();
+  const interval=window.setInterval(refresh,60_000);
+  for(const event of ['cesmas-finance-changed','cesmas-admissions-changed','cesmas-students-changed'])window.addEventListener(event,refresh);
+  return()=>{
+   active=false;
+   window.clearInterval(interval);
+   for(const event of ['cesmas-finance-changed','cesmas-admissions-changed','cesmas-students-changed'])window.removeEventListener(event,refresh);
+  };
+ },[session]);
  const scheduledEvents=calendarEvents.filter(event=>event.status==='Published'&&event.endDate>=getInstitutionToday()).slice(0,3);
  const dashboardActivities=scheduledEvents.map(event=>({title:event.title,detail:`${event.scopeType}: ${event.scopeName}${event.location?` \u00b7 ${event.location}`:''}`,date:format(new Date(`${event.startDate}T12:00:00`),'d MMM')}));
  const sessionAdmissions=admissionSummary?.session===session?admissionSummary:null;
@@ -161,7 +225,7 @@ function InstitutionDashboard({actorName,onNavigate}:{actorName:string;onNavigat
   <Metric busy={financeLoading} title="Fee collection" value={financeSummary?`₦${financeSummary.collected.toLocaleString('en-NG')}`:'—'} change={financeSummary?String(financeSummary.successfulPayments):'Live'} detail={financeSummary?'confirmed payments':'from the finance ledger'} icon={<Wallet size={17}/>} tone="green"/>
  </section>
  <AcademicOverview onNavigate={onNavigate}/>
- <section className="main-grid"><div className="card enrollment-card" aria-busy={!sessionsLoaded}><div className="card-head"><div><h2>Student enrolment</h2><p>Enrolment by faculty for the selected entry session</p></div><select className="select-small" aria-label="Enrollment period" value={session} disabled={!sessions.length} onChange={event=>setSession(event.target.value)}>{sessions.length?sessions.map(availableSession=><option key={availableSession} value={availableSession}>{availableSession}</option>):<option value="">{sessionsError?'Sessions unavailable':'Loading sessions…'}</option>}</select></div><Suspense fallback={<div className="chart" aria-label="Loading enrolment data"/>}><EnrollmentChart session={session} loadingSession={!sessionsLoaded}/></Suspense><div className="chart-foot"><span><i className="legend-dot"/> Student enrolment</span><span>{session||'Academic session unavailable'}</span></div></div>
+ <section className="main-grid"><div className="card enrollment-card" aria-busy={!sessionsLoaded || Boolean(session && enrollmentSessionLoaded !== session)}><div className="card-head"><div><h2>Student enrolment</h2><p>Enrolment by faculty for the selected entry session</p></div><select className="select-small" aria-label="Enrollment period" value={session} disabled={!sessions.length} onChange={event=>setSession(event.target.value)}>{sessions.length?sessions.map(availableSession=><option key={availableSession} value={availableSession}>{availableSession}</option>):<option value="">{sessionsError?'Sessions unavailable':'Loading sessions…'}</option>}</select></div><Suspense fallback={<div className="chart" aria-label="Loading enrolment data"/>}><EnrollmentChart key={session} session={session} loadingSession={!sessionsLoaded} onLoaded={setEnrollmentSessionLoaded}/></Suspense><div className="chart-foot"><span><i className="legend-dot"/> Student enrolment</span><span>{session||'Academic session unavailable'}</span></div></div>
   <div className="card activity-card" aria-busy={calendarSnapshot.loading}><div className="card-head"><div><h2>Upcoming activity</h2><p>{calendarSnapshot.error?'Calendar unavailable':'Published calendar events'}</p></div><button className="icon-button" onClick={()=>onNavigate('/calendar')} aria-label="View calendar"><ArrowRight size={17}/></button></div><div className="activity-list">{dashboardActivities.length?dashboardActivities.map((a,i)=><div className="activity-item" key={a.title}><div className={`activity-marker marker-${i}`}>{i===0?<CalendarDays size={15}/>:i===1?<Users size={15}/>:<ArrowDownLeft size={15}/>}</div><div className="activity-content"><b>{a.title}</b><small>{a.detail}</small><span>{a.date}</span></div></div>):<div className="empty">{calendarSnapshot.loading?'Loading published events?':calendarSnapshot.error?'Calendar events could not be loaded.':'No upcoming published events.'}</div>}</div><button className="text-link" onClick={()=>onNavigate('/calendar')}>View full calendar <ArrowRight size={14}/></button></div></section>
  <section className="lower-grid"><div className="card transactions-card" aria-busy={paymentLoading}><div className="card-head"><div><h2>Recent transactions</h2><p>Latest confirmed payments from the finance ledger</p></div><button className="text-link" onClick={()=>onNavigate('/finance')}>View all <ArrowRight size={14}/></button></div><div className="table-scroll"><table><thead><tr><th>STUDENT / APPLICANT</th><th>PAYMENT FOR</th><th>AMOUNT</th><th>STATUS</th><th>TIME</th></tr></thead><tbody>{recentPayments.map(t=><tr key={t.id}><td><b>{t.name}</b><small>{t.studentId??t.reference}</small></td><td>{t.purpose}</td><td className="amount">{t.currency==='NGN'?"₦":`${t.currency} `}{t.amount.toLocaleString('en-NG')}</td><td><span className={`badge ${t.status==='Successful'?'success':'pending'}`}>{t.status}</span></td><td className="muted">{new Intl.DateTimeFormat('en-NG',{dateStyle:'medium',timeStyle:'short'}).format(new Date(t.time))}</td></tr>)}</tbody></table>{recentPayments.length===0&&<div className="empty">{paymentError?'Recent payments could not be loaded.':financeSummary?'No confirmed payments recorded yet.':'Finance ledger is unavailable.'}</div>}</div></div><div className="card approvals-card" aria-busy={financeLoading || admissionLoading}><div className="card-head"><div><h2>Needs your attention</h2><p>{dashboardError?'Some dashboard services are unavailable':'Live pending items'}</p></div><span className="count-pill">{((sessionAdmissions?.awaitingReview??0)+(financeSummary?.pendingPayments??0)).toLocaleString('en-NG')}</span></div><Attention icon={<Users size={16}/>} title="Applications for review" detail="Admissions · awaiting decision" count={sessionAdmissions?.awaitingReview.toLocaleString('en-NG')??'—'} onClick={()=>onNavigate('/admissions')}/><Attention icon={<CreditCard size={16}/>} title="Pending payments" detail="Finance · requiring follow-up" count={financeSummary?.pendingPayments.toLocaleString('en-NG')??'—'} onClick={()=>onNavigate('/finance')}/></div></section>
  </div>

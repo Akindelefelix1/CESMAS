@@ -37,13 +37,13 @@
 
 
 /* Small, unobtrusive activity cue for cards while their page data is fetching. */
-.page[aria-busy="true"] :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row),
-:is(.card, .metric-card, .applicant-portal-card, .applicant-application-row)[aria-busy="true"] { position: relative; }
-.page[aria-busy="true"] :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row)::after,
-:is(.card, .metric-card, .applicant-portal-card, .applicant-application-row)[aria-busy="true"]::after {
+.page[aria-busy="true"] :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup),
+:is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup)[aria-busy="true"] { position: relative; }
+.page[aria-busy="true"] :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup)::after,
+:is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup)[aria-busy="true"]::after {
   content: "";
   position: absolute;
-  top: 12px;
+  top: -7px;
   right: 12px;
   width: 13px;
   height: 13px;
@@ -55,4 +55,4 @@
   z-index: 1;
 }
 @keyframes cesmas-card-activity { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .page[aria-busy="true"] :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row)::after, :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row)[aria-busy="true"]::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .page[aria-busy="true"] :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup)::after, :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup)[aria-busy="true"]::after { animation: none; } }

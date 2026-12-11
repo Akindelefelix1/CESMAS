@@ -4,28 +4,24 @@ import { loadReportAnalytics, type ReportAnalytics } from '@/features/reports/re
 
 export type AcademicSession = string
 
-export default function EnrollmentChart({ session, loadingSession = false }: { session: AcademicSession; loadingSession?: boolean }) {
+export default function EnrollmentChart({ session, loadingSession = false, onLoaded }: { session: AcademicSession; loadingSession?: boolean; onLoaded?: (session: string) => void }) {
   const [report, setReport] = useState<ReportAnalytics | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let active = true
-    setReport(null)
-    setFailed(false)
     if (!session) {
-      setLoading(false)
       return () => { active = false }
     }
-    setLoading(true)
     void loadReportAnalytics('Enrolment', session).then((data) => {
       if (active) setReport(data)
     }).catch(() => {
       if (active) { setReport(null); setFailed(true) }
     }).finally(() => {
-      if (active) setLoading(false)
+      if (active) { setLoading(false); onLoaded?.(session) }
     })
     return () => { active = false }
-  }, [session])
+  }, [session, onLoaded])
 
   if (!session) return <div className="chart chart-state" role="status">{loadingSession ? 'Loading academic sessions…' : 'No academic session is available.'}</div>
   if (loading && !report) return <div className="chart chart-state" role="status">Loading enrolment data…</div>
