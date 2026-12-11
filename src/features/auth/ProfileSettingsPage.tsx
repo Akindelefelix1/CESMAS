@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowLeft, BellRing, Building2, Check, LoaderCircle, LockKeyhole, RefreshCw, Save, ShieldCheck, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getApiProfile, updateApiProfile, type ApiProfile } from './api-auth'
+import { StudentProfileChangeForm } from './StudentProfileChangeForm'
 import './profile-settings.css'
 
 export function ProfileSettingsPage() {
@@ -64,9 +65,11 @@ export function ProfileSettingsPage() {
 
   const initials = (profile?.name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
 
+  if (!loading && profile?.role === 'Student') return <StudentProfileChangeForm/>
+
   return <div className="page profile-settings-page" aria-busy={loading}>
     <div className="profile-settings-topline"><Link className="profile-settings-back" to="/"><ArrowLeft size={15}/> Dashboard</Link><span>ACCOUNT · PROFILE SETTINGS</span></div>
-    <header className="profile-page-heading"><div><span className="profile-settings-eyebrow">ACCOUNT MANAGEMENT</span><h1>Profile settings</h1><p>Keep your administrator details and sign-in notifications up to date.</p></div></header>
+    <header className="profile-page-heading"><div><span className="profile-settings-eyebrow">ACCOUNT MANAGEMENT</span><h1>Profile settings</h1><p>Keep your account details and sign-in notifications up to date.</p></div></header>
 
     {error && <div className="profile-page-alert error" role="alert"><ShieldCheck size={17}/><span>{error}</span>{!loading && <button type="button" onClick={() => void loadProfile()} aria-label="Retry loading profile"><RefreshCw size={15}/> Retry</button>}</div>}
     {notice && <div className="profile-page-alert success" role="status"><Check size={17}/>{notice}</div>}

@@ -32,8 +32,11 @@ export type StudentList = {
   summary: { total: number; active: number; pending: number }
   programmes: string[]
   programmeOptions: StudentProgrammeOption[]
-  permissions: { canManage: boolean; canExport: boolean }
+  permissions: { canManage: boolean; canExport: boolean; canReviewProfileChanges?: boolean }
 }
+
+export type StudentProfileChanges = Partial<Pick<StudentRecord, 'name' | 'email' | 'phone' | 'dateOfBirth' | 'gender' | 'residence' | 'emergencyContactName' | 'emergencyContactRelationship' | 'emergencyContactPhone'>>
+export type StudentProfileChangeRequest = { id: string; studentId: string; studentName: string; studentEmail: string; programme: string; level: string | null; changes: StudentProfileChanges; reason: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; submittedAt: string; reviewedAt: string | null; reviewedByName: string | null; decisionNote: string | null; currentProfile: StudentProfileChanges }
 
 type ApiError = { message?: string | string[] }
 
@@ -42,6 +45,22 @@ async function read<T>(response: Response, fallback: string): Promise<T> {
   if (!response.ok) throw new Error(Array.isArray(data?.message) ? data.message.join(', ') : data?.message ?? `${fallback} (${response.status}).`)
   if (data === null) throw new Error(`${fallback}: the server returned an empty response.`)
   return data
+}
+
+export async function loadMyProfileChangeRequests() {
+  return read<{ currentProfile: StudentRecord; requests: StudentProfileChangeRequest[] }>(await authenticatedRequest('/students/profile-change-requests'), 'Could not load your profile change requests')
+}
+
+export async function submitMyProfileChangeRequest(changes: StudentProfileChanges, reason: string) {
+  return read<StudentProfileChangeRequest>(await authenticatedRequest('/students/profile-change-requests', { method: 'POST', body: JSON.stringify({ changes, reason }) }), 'Could not submit your profile change request')
+}
+
+export async function loadProfileChangeRequests(status = 'All') {
+  return read<{ requests: StudentProfileChangeRequest[] }>(await authenticatedRequest(`/students/profile-change-requests?status=${encodeURIComponent(status)}`), 'Could not load student profile change requests')
+}
+
+export async function reviewProfileChangeRequest(id: string, decision: 'Approved' | 'Rejected', decisionNote: string) {
+  return read<StudentProfileChangeRequest>(await authenticatedRequest(`/students/profile-change-requests/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ decision, decisionNote }) }), 'Could not review this student profile change request')
 }
 
 export async function loadStudents(query: { search: string; status: string; programme: string; page: number; pageSize: number }): Promise<StudentList> {

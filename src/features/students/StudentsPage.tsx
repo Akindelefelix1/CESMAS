@@ -9,6 +9,7 @@ import ActionDialog from '@/shared/ActionDialog'
 import { useDialogAccessibility } from '@/lib/useDialogAccessibility'
 import type { Role } from '@/types'
 import './students-page.css'
+import { StudentProfileChangeReview } from './StudentProfileChangeReview'
 
 const pageSize = 10
 const levels = ['100 Level', '200 Level', '300 Level', '400 Level', '500 Level', '600 Level', 'Postgraduate']
@@ -25,7 +26,7 @@ export default function StudentsPage(_props: { role?: Role; actorName?: string }
   const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [summary, setSummary] = useState({ total: 0, active: 0, pending: 0 })
-  const [permissions, setPermissions] = useState({ canManage: false, canExport: false })
+  const [permissions, setPermissions] = useState<{ canManage: boolean; canExport: boolean; canReviewProfileChanges?: boolean }>({ canManage: false, canExport: false, canReviewProfileChanges: false })
   const [programmes, setProgrammes] = useState<string[]>([])
   const [programmeOptions, setProgrammeOptions] = useState<StudentProgrammeOption[]>([])
   const [query, setQuery] = useState('')
@@ -51,7 +52,7 @@ export default function StudentsPage(_props: { role?: Role; actorName?: string }
     try {
       const result = await loadStudents({ search: query, status, programme, page, pageSize })
       if (requestVersionForCall !== requestVersion.current) return
-      setRecords(result.students); setTotal(result.total); setTotalPages(Math.max(1, result.totalPages)); setSummary(result.summary); setProgrammes(result.programmes); setProgrammeOptions(result.programmeOptions ?? result.programmes.map((name) => ({ name, type: 'Academic' }))); setPermissions(result.permissions ?? { canManage: false, canExport: false })
+      setRecords(result.students); setTotal(result.total); setTotalPages(Math.max(1, result.totalPages)); setSummary(result.summary); setProgrammes(result.programmes); setProgrammeOptions(result.programmeOptions ?? result.programmes.map((name) => ({ name, type: 'Academic' }))); setPermissions(result.permissions ?? { canManage: false, canExport: false, canReviewProfileChanges: false })
     } catch (error) { if (requestVersionForCall === requestVersion.current) setLoadError(error instanceof Error ? error.message : 'Could not load students.') }
     finally { if (requestVersionForCall === requestVersion.current) setLoading(false) }
   }, [query, status, programme, page])
@@ -81,7 +82,7 @@ export default function StudentsPage(_props: { role?: Role; actorName?: string }
         const version = ++requestVersion.current
         try {
           const result = await loadStudents({ search: '', status: 'All statuses', programme: 'All programmes', page: 1, pageSize })
-          if (version === requestVersion.current) { setRecords(result.students); setTotal(result.total); setTotalPages(Math.max(1, result.totalPages)); setSummary(result.summary); setProgrammes(result.programmes); setProgrammeOptions(result.programmeOptions ?? result.programmes.map((name) => ({ name, type: 'Academic' }))); setPermissions(result.permissions ?? { canManage: false, canExport: false }) }
+          if (version === requestVersion.current) { setRecords(result.students); setTotal(result.total); setTotalPages(Math.max(1, result.totalPages)); setSummary(result.summary); setProgrammes(result.programmes); setProgrammeOptions(result.programmeOptions ?? result.programmes.map((name) => ({ name, type: 'Academic' }))); setPermissions(result.permissions ?? { canManage: false, canExport: false, canReviewProfileChanges: false }) }
         } catch (error) { if (version === requestVersion.current) setLoadError(error instanceof Error ? error.message : 'Could not reload students.') }
         finally { if (version === requestVersion.current) setLoading(false) }
       }
@@ -99,6 +100,7 @@ export default function StudentsPage(_props: { role?: Role; actorName?: string }
   const visible = records
   return <div className="page" aria-busy={loading}><ActionDialog open={Boolean(actionStudent)} title={actionStudent ? 'Student actions' : 'Student actions'} description={actionStudent ? `${actionStudent.name} · ${actionStudent.programme} · ${actionStudent.level ?? 'Professional programme'}` : undefined} onClose={() => setActionStudent(null)} actions={actionStudent ? [{ label: 'View student profile', icon: <Eye size={15}/>, onSelect: () => navigate(`/students/${encodeURIComponent(actionStudent.id)}`) }, ...(permissions.canManage ? [{ label: 'Edit student record', icon: <Edit2 size={15}/>, onSelect: () => openEdit(actionStudent) }] : [])] : []}/>
     <PageHeading eyebrow="ACADEMIC SERVICES" title="Students" description="Manage student records, academic status and enrolment." actions={<>{permissions.canExport && <button className="button secondary" onClick={exportCsv} disabled={!records.length}><Download size={15}/> Export page</button>}{permissions.canManage && <button className="button primary" onClick={openCreate}><Plus size={16}/> Add student</button>}</>} />
+    {permissions.canReviewProfileChanges && <StudentProfileChangeReview/>}
     <section className="student-summary"><Summary title="Total students" value={summary.total.toLocaleString()} icon={<Users size={17}/>} tone="blue"/><Summary title="Active" value={summary.active.toLocaleString()} icon={<Check size={17}/>} tone="green"/><Summary title="Pending clearance" value={summary.pending.toLocaleString()} icon={<Activity size={17}/>} tone="amber"/></section>
     <section className="card directory">
       <div className="directory-head"><div><h2>Student directory</h2><p>Search and manage records saved for your institution.</p></div><span className="badge neutral">{total.toLocaleString()} records</span></div>
