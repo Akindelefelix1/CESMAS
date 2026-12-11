@@ -1,4 +1,5 @@
 import { fetchApi } from '@/features/auth/api-auth'
+import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
 import type { AdmissionApplication } from './admissions-api'
 
 export type ApplicantAccountSession = {
@@ -35,23 +36,23 @@ async function read<T>(response: Response, fallback: string): Promise<T> {
 }
 
 export async function registerApplicantAccount(name: string, email: string, password: string): Promise<void> {
-  await read(await fetchApi('/admissions/public/applicants/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, password }) }), 'Could not create applicant account')
+  await read(await fetchApi('/admissions/public/applicants/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email: normalizeEmailAddress(email), password }) }), 'Could not create applicant account')
 }
 
 export async function verifyApplicantAccount(email: string, code: string): Promise<ApplicantAccountSession> {
-  const session = await read<ApplicantAccountSession>(await fetchApi('/admissions/public/applicants/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code }) }), 'Could not verify applicant account')
+  const session = await read<ApplicantAccountSession>(await fetchApi('/admissions/public/applicants/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: normalizeEmailAddress(email), code }) }), 'Could not verify applicant account')
   saveApplicantAuth(session)
   return session
 }
 
 export async function loginApplicantAccount(email: string, password: string): Promise<ApplicantAccountSession> {
-  const session = await read<ApplicantAccountSession>(await fetchApi('/admissions/public/applicants/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }), 'Could not sign in')
+  const session = await read<ApplicantAccountSession>(await fetchApi('/admissions/public/applicants/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: normalizeEmailAddress(email), password }) }), 'Could not sign in')
   saveApplicantAuth(session)
   return session
 }
 
 export async function resendApplicantAccountVerification(email: string): Promise<void> {
-  await read(await fetchApi('/admissions/public/applicants/resend-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }), 'Could not resend verification code')
+  await read(await fetchApi('/admissions/public/applicants/resend-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: normalizeEmailAddress(email) }) }), 'Could not resend verification code')
 }
 
 export async function applicantRequest(path: string, init: RequestInit = {}): Promise<Response> {

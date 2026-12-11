@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Building2, Eye, EyeOff, GraduationCap, MailCheck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { fetchApi, saveApiAuth, type AuthResponse } from './api-auth'
+import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
 import './institution-onboarding.css'
 import '../admissions/applicant-access.css'
 
@@ -102,7 +103,10 @@ export function InstitutionOnboardingPage() {
 
     setBusy(true)
     try {
-      const payload = { ...form, state: form.state === 'OTHER' ? otherState.trim() : form.state }
+      const contactEmail = normalizeEmailAddress(form.contactEmail)
+      const ownerEmail = normalizeEmailAddress(form.ownerEmail)
+      setForm((current) => ({ ...current, contactEmail, ownerEmail }))
+      const payload = { ...form, contactEmail, ownerEmail, state: form.state === 'OTHER' ? otherState.trim() : form.state }
       const response = await fetchApi('/auth/institutions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

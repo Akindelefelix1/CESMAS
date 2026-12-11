@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, GraduationCap, LogOut, RefreshCw } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { getApplicantAuth, loadApplicantApplications, loginApplicantAccount, registerApplicantAccount, resendApplicantAccountVerification, signOutApplicant, verifyApplicantAccount } from './applicant-account-api'
+import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
 import { startAdmissionPayment, type AdmissionApplication } from './admissions-api'
 import './applicant-access.css'
 
@@ -20,17 +21,18 @@ export function ApplicantAccountSetup({ onAuthenticated, initialName = '', initi
   const [notice, setNotice] = useState('')
   const register = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setBusy(true); setError(''); setNotice('')
-    try { await registerApplicantAccount(name.trim(), email.trim(), password); setVerificationPending(true) }
+    const normalizedEmail = normalizeEmailAddress(email)
+    try { await registerApplicantAccount(name.trim(), normalizedEmail, password); setEmail(normalizedEmail); setVerificationPending(true) }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create applicant account.') }
     finally { setBusy(false) }
   }
   const verify = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setBusy(true); setError(''); setNotice('')
-    try { const session = await verifyApplicantAccount(email.trim(), code.trim()); onAuthenticated(session) }
+    try { const session = await verifyApplicantAccount(normalizeEmailAddress(email), code.trim()); onAuthenticated(session) }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not verify applicant account.') }
     finally { setBusy(false) }
   }
-  const resend = async () => { setBusy(true); setError(''); setNotice(''); try { await resendApplicantAccountVerification(email.trim()); setNotice('A new verification code was sent.') } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not resend the verification code.') } finally { setBusy(false) } }
+  const resend = async () => { setBusy(true); setError(''); setNotice(''); try { await resendApplicantAccountVerification(normalizeEmailAddress(email)); setNotice('A new verification code was sent.') } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not resend the verification code.') } finally { setBusy(false) } }
   return <div className={embedded ? 'applicant-account-setup' : 'public-form-card applicant-account-card'} aria-busy={busy}><div className="public-form-heading"><span className="public-form-icon"><GraduationCap size={17}/></span><div><h2>{verificationPending ? 'Verify your email' : 'Create your applicant account'}</h2><p>{verificationPending ? `Enter the six-digit code sent to ${email}.` : 'Create and verify your account before submitting your application.'}</p></div></div>{verificationPending ? <form onSubmit={verify} noValidate><label>Email address<input type="email" required value={email} readOnly/></label><label>Verification code<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code"/></label>{error && <div className="public-form-error" role="alert">{error}</div>}{notice && <div className="applicant-verification-notice" role="status">{notice}</div>}<button className="button primary public-submit" type="submit" disabled={busy || code.length !== 6}>{busy ? 'Verifying account…' : 'Verify and continue'} <ArrowRight size={15}/></button><button className="text-link applicant-back-action" type="button" disabled={busy} onClick={() => void resend()}>Resend verification code</button><button className="text-link applicant-back-action" type="button" disabled={busy} onClick={() => { setVerificationPending(false); setCode(''); setError(''); setNotice('') }}>Use a different email address</button></form> : <form onSubmit={register} noValidate><label>Full name<input autoComplete="name" required minLength={3} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Adaobi Okeke"/></label><label>Email address<input autoComplete="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label><label>Password<input autoComplete="new-password" type="password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters"/><small className="applicant-password-hint">Use at least 8 characters. Your password is stored securely.</small></label>{error && <div className="public-form-error" role="alert">{error}</div>}<button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Creating account…' : 'Create account'} <ArrowRight size={15}/></button><p className="applicant-account-switch">Already have an account? <Link to={`/applicant/login?returnTo=${encodeURIComponent(afterLogin)}`}>Sign in</Link></p></form>}</div>
 }
 
