@@ -21,6 +21,7 @@ export type StudentRecord = Omit<Student, 'balance'> & {
   residence: string | null
   createdAt: string
   updatedAt: string
+  institutionName?: string
 }
 
 export type StudentList = {
@@ -79,10 +80,10 @@ export async function saveStudent(input: Record<string, unknown>, id?: string): 
   return read(await authenticatedRequest(id ? `/students/${encodeURIComponent(id)}` : '/students', { method: id ? 'PATCH' : 'POST', body: JSON.stringify(input) }), id ? 'Could not update student' : 'Could not create student')
 }
 
-export async function removeStudent(id: string): Promise<void> {
-  await read(await authenticatedRequest(`/students/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'Could not delete student')
+export async function requestStudentDeletionConfirmation(studentNumbers: string[]): Promise<{ challengeId: string; recipient: string; expiresAt: string; recordCount: number }> {
+  return read(await authenticatedRequest('/students/deletion-confirmations', { method: 'POST', body: JSON.stringify({ studentNumbers }) }), 'Could not send the deletion confirmation code')
 }
 
-export async function removeStudents(ids: string[]): Promise<void> {
-  await read(await authenticatedRequest('/students', { method: 'DELETE', body: JSON.stringify({ ids }) }), 'Could not delete selected students')
+export async function confirmStudentDeletion(challengeId: string, code: string): Promise<{ success: boolean; deleted: number }> {
+  return read(await authenticatedRequest(`/students/deletion-confirmations/${encodeURIComponent(challengeId)}/confirm`, { method: 'POST', body: JSON.stringify({ code }) }), 'Could not confirm student deletion')
 }
