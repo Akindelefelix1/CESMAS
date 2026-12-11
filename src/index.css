@@ -36,23 +36,25 @@
 .workspace-metrics{margin-bottom:14px}.workspace-directory{margin-top:0}.row-actions{display:flex;justify-content:flex-end;gap:2px}.danger-icon:hover{color:#bd3f42;background:#fff0f0}.button.danger{height:34px;border:1px solid #bd3f42;border-radius:6px;padding:0 12px;background:#bd3f42;color:#fff;font-weight:600;font-size:11px}.form-label{display:flex;flex-direction:column;gap:6px;margin:13px 0;color:var(--ink);font-size:10px;font-weight:600}.form-label input,.form-label select{height:36px;width:100%;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--ink);padding:0 10px;font-size:11px}.confirm-copy{font-size:12px;line-height:1.6;color:var(--muted);margin:20px 0}.pagination .button:disabled{opacity:.45;cursor:not-allowed}
 
 
-/* Small, unobtrusive activity cue for cards while their page data is fetching. */
-.page[aria-busy="true"] :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup),
-:is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup)[aria-busy="true"] { position: relative; }
-.page[aria-busy="true"] :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup)::after,
-:is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup)[aria-busy="true"]::after {
+/* Keep loading feedback aligned with the value it replaces. */
+.page[aria-busy="true"] :is(.metric-card .metric-value, .calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong, .count-pill),
+.metric-card[aria-busy="true"] .metric-value,
+.card[aria-busy="true"] .count-pill { position: relative; color: transparent !important; user-select: none; }
+.page[aria-busy="true"] :is(.calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong) { display: inline-block; }
+.page[aria-busy="true"] :is(.metric-card .metric-value, .calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong, .count-pill)::after,
+.metric-card[aria-busy="true"] .metric-value::after,
+.card[aria-busy="true"] .count-pill::after {
   content: "";
   position: absolute;
-  top: -7px;
-  right: 12px;
-  width: 13px;
-  height: 13px;
+  left: 1px;
+  top: 50%;
+  width: 15px;
+  height: 15px;
   border: 2px solid #dce4f7;
   border-top-color: #4169e1;
   border-radius: 50%;
-  animation: cesmas-card-activity .7s linear infinite;
-  pointer-events: none;
-  z-index: 1;
+  transform: translateY(-50%);
+  animation: cesmas-value-activity .7s linear infinite;
 }
-@keyframes cesmas-card-activity { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .page[aria-busy="true"] :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup)::after, :is(.card, .metric-card, .applicant-portal-card, .applicant-application-row, .applicant-login-card, .applicant-account-card, .applicant-account-setup)[aria-busy="true"]::after { animation: none; } }
+@keyframes cesmas-value-activity { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .page[aria-busy="true"] :is(.metric-card .metric-value, .calendar-summary b, .results-summary-grid > .card b, .transaction-summary-card > strong, .count-pill)::after, .metric-card[aria-busy="true"] .metric-value::after, .card[aria-busy="true"] .count-pill::after { animation: none; } }
