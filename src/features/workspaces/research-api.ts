@@ -3,7 +3,7 @@ import { authenticatedRequest } from '@/features/auth/api-auth'
 export type ResearchKind = 'PROJECT' | 'GRANT' | 'PUBLICATION'
 export type ResearchStatus = 'DRAFT' | 'ACTIVE' | 'UNDER_REVIEW' | 'COMPLETED' | 'REJECTED'
 export type ResearchRecord = { id: string; reference: string; kind: ResearchKind; title: string; lead: string; researchArea: string; details: string; status: ResearchStatus; updatedAt: string }
-export type ResearchResponse = { records: ResearchRecord[]; total: number; page: number; pageSize: number; totalPages: number; counts: { projects: number; grants: number; publications: number; activeProjects: number; grantsUnderReview: number }; permissions: { canCreate: boolean; canDelete: boolean } }
+export type ResearchResponse = { records: ResearchRecord[]; total: number; page: number; pageSize: number; totalPages: number; counts: { projects: number; grants: number; publications: number; activeProjects: number; grantsUnderReview: number }; permissions: { canCreate: boolean; canApprove: boolean; canDelete: boolean } }
 type ApiError = { message?: string | string[] }
 
 async function read<T>(response: Response, fallback: string): Promise<T> {
