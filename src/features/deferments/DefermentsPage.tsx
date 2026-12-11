@@ -115,7 +115,7 @@ export default function DefermentsPage({ role, userId }: { role: Role; userId: s
   const summary = data?.summary ?? { total: 0, pending: 0, approved: 0 }
   const pageCount = Math.max(1, data?.totalPages ?? 1)
 
-  return <div className="page deferments-page">
+  return <div className="page deferments-page" aria-busy={loading}>
     <PageHeading eyebrow="STUDENT SERVICES" title="Deferment requests" description={canReview ? 'Review student requests to defer admission, semesters, courses or examinations.' : isStudent ? 'Submit an admission or study deferment request and track the decision.' : 'Student request details are visible to authorised deferment reviewers.'} actions={canCreate ? <button className="button primary" disabled={loading} onClick={openRequest}><Plus size={15}/> New deferment request</button> : undefined}/>
     {loadError && <div className="deferment-load-error" role="alert"><span>{loadError}</span><button className="button secondary small" onClick={reload}>Try again</button></div>}
     <section className="deferment-metrics" aria-busy={loading}>

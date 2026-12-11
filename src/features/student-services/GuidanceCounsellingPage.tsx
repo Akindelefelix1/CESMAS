@@ -118,7 +118,7 @@ export default function GuidanceCounsellingPage({ role }: { role: Role; actorNam
   const categories = data?.categories ?? []
   const requests = data?.requests ?? []
   const activeCategories = categories.filter((category) => category.active)
-  return <div className="page counselling-workspace">
+  return <div className="page counselling-workspace" aria-busy={isLoading}>
     <PageHeading eyebrow="STUDENT SERVICES" title="Guidance & counselling" description={canManage ? 'Configure confidential request options, route students to the right counsellor and manage session requests.' : 'Request a confidential session and follow its assignment and confirmation status.'} actions={canRequest ? <button className="button primary" disabled={isLoading || saving || !activeCategories.length} onClick={() => openForm()}><Plus size={15}/> Request a session</button> : undefined}/>
     {loadError && <div className="counselling-load-error" role="alert"><span>{loadError}</span><button className="button secondary small" onClick={() => void refresh()}>Try again</button></div>}
     {isStudent && <div className="counselling-privacy-notice"><ShieldCheck size={18}/><span><b>Your request is private</b><small>Only your account and authorised counselling reviewers can access the details you submit.</small></span></div>}

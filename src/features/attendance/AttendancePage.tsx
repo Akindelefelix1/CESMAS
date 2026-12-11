@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarDays, Check, CheckCheck, Clock3, Download, MapPin, Plus, RefreshCw, ShieldAlert, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Link } from 'react-router-dom'
@@ -92,8 +92,8 @@ export default function AttendancePage(_props: { role: Role; actorName: string }
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `attendance-report-${dateToday()}.csv`; anchor.click(); URL.revokeObjectURL(url)
   }
 
-  if (loading && !data) return <div className="page"><PageHeading eyebrow="TEACHING & LEARNING" title="Class attendance" description="Loading attendance recordsâ€¦"/></div>
-  if (!data) return <div className="page"><PageHeading eyebrow="TEACHING & LEARNING" title="Class attendance" description="Attendance records could not be loaded." actions={<button className="button secondary" onClick={() => void refresh()}><RefreshCw size={15}/> Retry</button>}/><div className="card attendance-empty"><ShieldAlert/><b>Could not load attendance</b><p>{error || 'Please try again.'}</p></div></div>
+  if (loading && !data) return <div className="page" aria-busy={loading}><PageHeading eyebrow="TEACHING & LEARNING" title="Class attendance" description="Loading attendance recordsâ€¦"/></div>
+  if (!data) return <div className="page" aria-busy={loading}><PageHeading eyebrow="TEACHING & LEARNING" title="Class attendance" description="Attendance records could not be loaded." actions={<button className="button secondary" onClick={() => void refresh()}><RefreshCw size={15}/> Retry</button>}/><div className="card attendance-empty"><ShieldAlert/><b>Could not load attendance</b><p>{error || 'Please try again.'}</p></div></div>
 
   const totals = data.summary
   return <main className="page attendance-page">

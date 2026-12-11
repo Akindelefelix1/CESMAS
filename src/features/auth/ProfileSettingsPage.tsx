@@ -64,7 +64,7 @@ export function ProfileSettingsPage() {
 
   const initials = (profile?.name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
 
-  return <div className="page profile-settings-page">
+  return <div className="page profile-settings-page" aria-busy={loading}>
     <div className="profile-settings-topline"><Link className="profile-settings-back" to="/"><ArrowLeft size={15}/> Dashboard</Link><span>ACCOUNT · PROFILE SETTINGS</span></div>
     <header className="profile-page-heading"><div><span className="profile-settings-eyebrow">ACCOUNT MANAGEMENT</span><h1>Profile settings</h1><p>Keep your administrator details and sign-in notifications up to date.</p></div></header>
 

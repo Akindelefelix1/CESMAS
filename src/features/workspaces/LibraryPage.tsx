@@ -134,7 +134,7 @@ export default function LibraryPage({ role }: { role: Role }) {
     finally { setSaving(false) }
   }
 
-  return <div className="page library-page">
+  return <div className="page library-page" aria-busy={isLoading}>
     <PageHeading eyebrow="INSTITUTION · LEARNING RESOURCES" title="E-Library" description="A shared collection of digital readings, references and learning links, organized by programme." actions={canCreate ? <div className="library-actions">{legacyResources.length > 0 && <button className="button secondary" disabled={isLoading || saving} onClick={() => void importLegacy()}>Import saved ({legacyResources.length})</button>}<button className="button primary" disabled={isLoading || saving} onClick={openCreate}><Plus size={16}/> Add resource</button></div> : undefined}/>
     {loadError && <div className="library-error" role="alert"><span>{loadError}</span><button className="button secondary small" onClick={() => void refresh()}>Try again</button></div>}
     <section className="library-summary" aria-busy={isLoading}><div className="library-summary-icon"><BookOpen size={21}/></div><div><span>Curated for your programmes</span><b>{data?.summary.total ?? '—'} resources</b><small>{data?.summary.programmes ?? '—'} programmes represented</small></div><div className="library-summary-stat"><b>{data?.summary.links ?? '—'}</b><span>online links</span></div></section>

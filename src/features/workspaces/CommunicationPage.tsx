@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bell, ChevronLeft, ChevronRight, Mail, MessageSquare, RefreshCw, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeading } from '@/shared/PageHeading'
@@ -73,7 +73,7 @@ export default function CommunicationPage() {
     finally { setRetryingId('') }
   }
 
-  return <div className="page">
+  return <div className="page" aria-busy={loading}>
     <PageHeading eyebrow="INSTITUTION · ANNOUNCEMENTS" title="Announcements" description="Share campus notices with the right audience and track delivery."/>
     {loadError && <div className="card" role="alert" style={{ padding: 16, marginBottom: 16 }}><b>Could not load announcement data</b><p>{loadError}</p><button className="button secondary small" onClick={() => void refresh()}>Try again</button></div>}
     <div className="module-layout">
