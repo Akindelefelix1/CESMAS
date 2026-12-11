@@ -35,12 +35,17 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
   const [programmeDurationUnit, setProgrammeDurationUnit] = useState<'Weeks' | 'Months'>('Weeks')
   const [tutorUserId, setTutorUserId] = useState('')
   const [tutorMembers, setTutorMembers] = useState<InstitutionMember[]>([])
+  const [tutorSearch, setTutorSearch] = useState('')
+  const [tutorMembersLoading, setTutorMembersLoading] = useState(true)
   const [inviteEmail, setInviteEmail] = useState('')
   const [invitingTutor, setInvitingTutor] = useState(false)
   const [assignedProgrammes, setAssignedProgrammes] = useState<string[]>([])
   const dialogRef = useDialogAccessibility(kind !== null, () => closeDialog())
 
   const ownAssignment = structure.tutorAssignments.find((item) => item.tutorUserId === getSignedInMemberId())
+  const filteredTutorMembers = tutorMembers.filter((member) => `${member.name} ${member.email} ${member.role}`.toLowerCase().includes(tutorSearch.trim().toLowerCase()))
+  const selectedTutorMember = tutorMembers.find((member) => member.id === tutorUserId)
+  const selectableTutorMembers = selectedTutorMember && !filteredTutorMembers.some((member) => member.id === selectedTutorMember.id) ? [selectedTutorMember, ...filteredTutorMembers] : filteredTutorMembers
   const visibleProgrammes = role === 'Class Tutor'
     ? structure.programmes.filter((programme) => ownAssignment?.programmes.includes(programme.name))
     : structure.programmes
@@ -81,7 +86,17 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     loadAcademicStructure().then((data) => { if (active) { apply(data); setLoadError('') } })
       .catch((error: unknown) => { if (active) setLoadError(error instanceof Error ? error.message : 'Could not load academic structure.') })
       .finally(() => { if (active) setLoading(false) })
-    if (canManage) loadInstitutionDirectory().then((directory) => { if (active) setTutorMembers(directory.members.filter((member) => member.active && member.role === 'Class Tutor')) }).catch((error: unknown) => { if (active) toast.error(error instanceof Error ? error.message : 'Could not load institution staff.') })
+    if (canManage) void (async () => {
+      try {
+        const firstPage = await loadInstitutionDirectory({ page: 1, pageSize: 100, search: '', invitationPage: 1 })
+        const members = [...firstPage.members]
+        for (let page = 2; page <= (firstPage.totalPages ?? 1); page += 1) {
+          members.push(...(await loadInstitutionDirectory({ page, pageSize: 100, search: '', invitationPage: 1 })).members)
+        }
+        if (active) setTutorMembers(members.filter((member) => member.active && !['Student', 'Applicant', 'Parent / Sponsor', 'Alumnus'].includes(member.role)))
+      } catch (error) { if (active) toast.error(error instanceof Error ? error.message : 'Could not load institution staff.') }
+      finally { if (active) setTutorMembersLoading(false) }
+    })()
     const refresh = (event: StorageEvent) => {
       if (event.key !== academicStructureStorageKey && event.key !== tutorAssignmentsStorageKey && event.key !== null) return
       const data = getAcademicStructure()
@@ -297,7 +312,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
   async function saveAssignment() {
     if (!canManage || loading || loadError || saving) return
     const tutor = tutorMembers.find((member) => member.id === tutorUserId)
-    if (!tutor || assignedProgrammes.length === 0) { toast.error('Select an active Class Tutor and at least one programme.'); return }
+    if (!tutor || assignedProgrammes.length === 0) { toast.error('Select an active staff member and at least one programme.'); return }
     const existing = assignments.find((item) => item.tutorUserId === tutor.id)
     const nextAssignments = [...assignments.filter((item) => item.tutorUserId !== tutor.id), { ...existing, tutorUserId: tutor.id, tutorName: tutor.name, programmes: assignedProgrammes }]
     setSaving(true)
@@ -359,7 +374,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
       </div>}
     </section>
 
-    {canManage && <section className="card academic-structure-card tutor-assignments-card"><div className="card-head"><div><h2>Tutor programme assignments</h2><p>Assign active Class Tutor members. Invite new tutors by email; they become selectable after accepting.</p></div><span className="academic-record-icon purple"><UserRound size={16}/></span></div><div className="tutor-assignment-form"><label className="form-label">Institution tutor<select value={tutorUserId} onChange={(event) => setTutorUserId(event.target.value)}><option value="">Select an active Class Tutor</option>{tutorMembers.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.email}</option>)}</select></label><div className="tutor-assignment-programmes"><b>Assigned programmes</b>{structure.programmes.length ? structure.programmes.map((programme) => <label key={programme.id}><input type="checkbox" checked={assignedProgrammes.includes(programme.name)} onChange={() => setAssignedProgrammes((current) => current.includes(programme.name) ? current.filter((item) => item !== programme.name) : [...current, programme.name])}/>{programme.name}</label>) : <small>Create programmes before assigning a tutor.</small>}</div><button className="button primary" onClick={saveAssignment} disabled={saving || loading || Boolean(loadError)}><Plus size={14}/> Save assignment</button></div><div className="tutor-invite-row"><label className="form-label">Tutor not listed? Invite by email<input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="tutor@institution.edu"/></label><button className="button secondary" onClick={() => void inviteTutor()} disabled={invitingTutor}>{invitingTutor ? 'Sending…' : 'Send invitation'}</button></div><div className="tutor-assignment-list">{assignments.map((assignment) => <div className="academic-record" key={assignment.tutorUserId ?? assignment.tutorName}><span className="academic-record-icon"><UserRound size={16}/></span><span><b>{assignment.tutorName}</b><small>{assignment.programmes.join(' · ')}</small></span><button className="icon-button danger-icon" disabled={saving || loading} aria-label={`Remove ${assignment.tutorName} assignment`} onClick={() => void removeAssignment(assignment.tutorUserId)}><Trash2 size={15}/></button></div>)}{assignments.length === 0 && <div className="academic-empty">No tutor assignments configured.</div>}</div></section>}
+    {canManage && <section className="card academic-structure-card tutor-assignments-card"><div className="card-head"><div><h2>Tutor programme assignments</h2><p>Assign any active institution staff member, regardless of role. Invite new tutors by email; they become selectable after accepting.</p></div><span className="academic-record-icon purple"><UserRound size={16}/></span></div><div className="tutor-assignment-form"><label className="form-label">Institution staff<input type="search" value={tutorSearch} onChange={(event) => setTutorSearch(event.target.value)} placeholder="Search staff by name, email or role"/><select value={tutorUserId} onChange={(event) => setTutorUserId(event.target.value)}><option value="">Select institution staff</option>{selectableTutorMembers.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.role} · {member.email}</option>)}</select>{tutorMembersLoading ? <small>Loading institution staff...</small> : tutorMembers.length === 0 ? <small>No active institution staff accounts were found.</small> : filteredTutorMembers.length === 0 && <small>No staff match this search.</small>}</label><div className="tutor-assignment-programmes"><b>Assigned programmes</b>{structure.programmes.length ? structure.programmes.map((programme) => <label key={programme.id}><input type="checkbox" checked={assignedProgrammes.includes(programme.name)} onChange={() => setAssignedProgrammes((current) => current.includes(programme.name) ? current.filter((item) => item !== programme.name) : [...current, programme.name])}/>{programme.name}</label>) : <small>Create programmes before assigning a tutor.</small>}</div><button className="button primary" onClick={saveAssignment} disabled={saving || loading || tutorMembersLoading || Boolean(loadError)}><Plus size={14}/> Save assignment</button></div><div className="tutor-invite-row"><label className="form-label">Tutor not listed? Invite by email<input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="tutor@institution.edu"/></label><button className="button secondary" onClick={() => void inviteTutor()} disabled={invitingTutor}>{invitingTutor ? 'Sending…' : 'Send invitation'}</button></div><div className="tutor-assignment-list">{assignments.map((assignment) => <div className="academic-record" key={assignment.tutorUserId ?? assignment.tutorName}><span className="academic-record-icon"><UserRound size={16}/></span><span><b>{assignment.tutorName}</b><small>{assignment.programmes.join(' · ')}</small></span><button className="icon-button danger-icon" disabled={saving || loading} aria-label={`Remove ${assignment.tutorName} assignment`} onClick={() => void removeAssignment(assignment.tutorUserId)}><Trash2 size={15}/></button></div>)}{assignments.length === 0 && <div className="academic-empty">No tutor assignments configured.</div>}</div></section>}
 
     {canManage && kind && <div className="modal-backdrop" onClick={closeDialog}><section ref={dialogRef} className="modal academic-record-dialog" role="dialog" aria-modal="true" aria-labelledby="academic-record-title" onClick={(event) => event.stopPropagation()}>
       <div className="modal-head"><div><span className="academic-section-eyebrow">{editingId ? 'EDIT RECORD' : 'ADD TO HIERARCHY'}</span><h2 id="academic-record-title">{editingId ? `Edit ${recordKindLabel(kind).toLowerCase()}` : `Add ${recordKindLabel(kind).toLowerCase()}`}</h2><p>{kind === 'unit' ? 'Set its name, unit type and optional parent unit.' : kind === 'department' ? 'Place the department under an organizational unit, or leave it institution-wide.' : 'Place the programme under a department, a unit, or leave it institution-wide.'}</p></div><button className="icon-button" onClick={closeDialog} aria-label="Close dialog"><X size={18}/></button></div>

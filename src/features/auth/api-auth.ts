@@ -106,10 +106,13 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
   const isMutation = method !== 'GET'
   if (isMutation) setMutationProgress(1)
   try {
-  const send = (token: string) => fetchApi(path, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...init.headers, Authorization: `Bearer ${token}` },
-  })
+  const send = (token: string) => {
+    const headers = new Headers(init.headers)
+    if (!(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+    if (init.body instanceof FormData) headers.delete('Content-Type')
+    headers.set('Authorization', `Bearer ${token}`)
+    return fetchApi(path, { ...init, headers })
+  }
   let response = await send(auth.accessToken)
   if (response.status === 401 && auth.refreshToken) {
     const refreshResponse = await fetchApi('/auth/refresh', {
