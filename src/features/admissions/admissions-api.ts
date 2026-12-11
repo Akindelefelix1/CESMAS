@@ -1,7 +1,7 @@
 import { authenticatedRequest, fetchApi } from '@/features/auth/api-auth'
 import { applicantRequest } from './applicant-account-api'
 import type { Applicant } from '@/mocks/data'
-import type { ApplicationCycle, StudyMode } from './applicant-auth'
+import type { AdmissionProgrammeOption, ApplicationCycle, ProgrammeType, StudyMode } from './applicant-auth'
 
 export type AdmissionApplication = Applicant & {
   email: string
@@ -24,10 +24,11 @@ export type AdmissionDashboard = {
   cycleTotalPages: number
   summary: { total: number; underReview: number; offers: number; documents: number; feesPending: number }
   programmes: string[]
+  programmeOptions: AdmissionProgrammeOption[]
 }
 export type AdmissionApplicationPage = { applications: AdmissionApplication[]; total: number; page: number; pageSize: number; totalPages: number }
 export type AdmissionSummary = { session: string | null; applications: number; awaitingReview: number }
-export type PublicAdmissionCycle = ApplicationCycle & { isOpen: boolean; institutionName: string }
+export type PublicAdmissionCycle = ApplicationCycle & { isOpen: boolean; institutionName: string; programmeOptions: AdmissionProgrammeOption[] }
 export type PublicApplicationPaymentStatus = Pick<AdmissionApplication, 'id' | 'status' | 'feeStatus' | 'feeAmount' | 'currency'>
 
 type ApiError = { message?: string | string[] }
@@ -67,7 +68,7 @@ export async function searchAdmissionApplications(query: string): Promise<Admiss
   return result.applications
 }
 
-export async function createAdmissionCycle(input: Omit<ApplicationCycle, 'id' | 'slug' | 'status'>): Promise<ApplicationCycle> {
+export async function createAdmissionCycle(input: Omit<ApplicationCycle, 'id' | 'slug' | 'status'> & { programmeType: ProgrammeType }): Promise<ApplicationCycle> {
   return read(await authenticatedRequest('/admissions/cycles', { method: 'POST', body: JSON.stringify(input) }), 'Could not create the application link')
 }
 

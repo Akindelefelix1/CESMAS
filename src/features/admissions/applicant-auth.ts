@@ -3,6 +3,9 @@ import { getAcademicStructure } from '@/features/academics/academic-structure'
 
 export type StudyMode = 'On-site' | 'Virtual'
 export type ApplicantField = 'previousSchool' | 'qualification'
+export type ProgrammeType = 'Academic' | 'Professional'
+export type ApplicationProgrammeType = ProgrammeType | 'Mixed'
+export type AdmissionProgrammeOption = { name: string; type: ProgrammeType; durationValue?: number; durationUnit?: 'Weeks' | 'Months' }
 
 export type ApplicationCycle = {
   id: string
@@ -11,6 +14,7 @@ export type ApplicationCycle = {
   academicSession: string
   closingDate: string
   status: 'Open' | 'Closed'
+  programmeType: ApplicationProgrammeType
   programmes: string[]
   studyModes: StudyMode[]
   requiredFields: ApplicantField[]
@@ -49,6 +53,7 @@ const defaultCycle: ApplicationCycle = {
   academicSession: '2026/2027',
   closingDate: '2026-12-31',
   status: 'Open',
+  programmeType: 'Academic',
   programmes: applicationProgrammes,
   studyModes: ['On-site'],
   requiredFields: ['previousSchool', 'qualification'],
@@ -68,7 +73,7 @@ function readJson<T>(key: string, fallback: T): T {
 
 export function getApplicationCycles(): ApplicationCycle[] {
   const cycles = readJson<ApplicationCycle[] | null>(cyclesKey, null)
-  return cycles ? cycles.map((cycle) => ({ ...cycle, feeType: cycle.feeType ?? 'Free', feeAmount: cycle.feeAmount ?? 0, currency: cycle.currency ?? 'NGN', studyModes: cycle.studyModes?.length ? cycle.studyModes : ['On-site'] })) : [defaultCycle]
+  return cycles ? cycles.map((cycle) => ({ ...cycle, programmeType: cycle.programmeType ?? 'Academic', feeType: cycle.feeType ?? 'Free', feeAmount: cycle.feeAmount ?? 0, currency: cycle.currency ?? 'NGN', studyModes: cycle.studyModes?.length ? cycle.studyModes : ['On-site'] })) : [defaultCycle]
 }
 
 export function getApplicationCycle(slug: string): ApplicationCycle | undefined {
