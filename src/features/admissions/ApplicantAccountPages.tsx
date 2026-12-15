@@ -52,6 +52,37 @@ export function ApplicantLoginPage() {
   return <ApplicantLayout><section className="applicant-login-card" aria-busy={busy}><span className="public-form-icon"><GraduationCap size={18}/></span><span className="public-eyebrow">APPLICANT ACCOUNT</span><h1>Sign in to track progress</h1><p>Use your verified email address and password to view your applications.</p><form onSubmit={submit} noValidate><label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/></label>{error && <div className="public-form-error" role="alert">{error}</div>}<button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15}/></button></form><p className="applicant-account-switch">New applicant? <Link to="/applicant/register">Create an account</Link></p></section></ApplicantLayout>
 }
 
+export function StudentLoginPage() {
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setBusy(true); setError('')
+    try {
+      await loginApplicantAccount(email.trim(), password)
+      navigate('/applicant/portal', { replace: true })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not sign in.')
+    } finally { setBusy(false) }
+  }
+  return <ApplicantLayout eyebrow="STUDENT & APPLICANT ACCESS"><section className="applicant-login-card" aria-busy={busy}>
+    <span className="public-form-icon"><GraduationCap size={18}/></span>
+    <span className="public-eyebrow">STUDENT ACCESS</span>
+    <h1>Sign in to CESMAS</h1>
+    <p>Use the verified email and password for your application account to check your admission progress.</p>
+    <form onSubmit={submit} noValidate>
+      <label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label>
+      <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/></label>
+      {error && <div className="public-form-error" role="alert">{error}</div>}
+      <button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15}/></button>
+    </form>
+    <p className="applicant-account-switch">New applicant? <Link to="/applicant/register">Create an account</Link></p>
+    <p className="public-form-footnote">Student self-service accounts are not enabled yet. This sign-in opens your applicant portal.</p>
+  </section></ApplicantLayout>
+}
+
 export function ApplicantRegisterPage() {
   const navigate = useNavigate()
   return <ApplicantLayout><ApplicantAccountSetup onAuthenticated={() => navigate('/applicant/portal', { replace: true })}/></ApplicantLayout>
