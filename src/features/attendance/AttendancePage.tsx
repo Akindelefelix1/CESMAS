@@ -9,6 +9,15 @@ import { loadAttendanceDashboard, createAttendanceSession, editAttendanceSession
 import './attendance.css'
 
 const dateToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+const nextClassTimes = () => {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())
+  const value = (name: string) => Number(parts.find((part) => part.type === name)?.value)
+  const year = value('year'), month = value('month'), day = value('day'), nextHour = value('hour') + 1, hour = nextHour >= 23 ? 24 : nextHour
+  const startDate = new Date(Date.UTC(year, month - 1, day + Math.floor(hour / 24)))
+  const dateValue = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+  const timeValue = (value: number) => `${String(value % 24).padStart(2, '0')}:00`
+  return { classDate: dateValue(startDate), startTime: timeValue(hour), endTime: timeValue(hour + 1) }
+}
 const fmtDate = (value: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`))
 const errText = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.'
 const emptySessions: AttendanceSession[] = []
@@ -27,7 +36,7 @@ export default function AttendancePage(_props: { role: Role; actorName: string }
   const [reportFilter, setReportFilter] = useState<'All students' | 'Follow-up required'>('All students')
   const [offeringProgramme, setOfferingProgramme] = useState('')
   const [locationBusy, setLocationBusy] = useState(false)
-  const [form, setForm] = useState({ offeringId: '', classDate: dateToday(), startTime: '09:00', endTime: '10:00', location: '', studyMode: 'On-site', emailNotifications: false, useFence: true, latitude: '', longitude: '', radius: '100' })
+  const [form, setForm] = useState({ offeringId: '', ...nextClassTimes(), location: '', studyMode: 'On-site', emailNotifications: false, useFence: true, latitude: '', longitude: '', radius: '100' })
   const refresh = useCallback(async (quiet = false, forceNetwork = false) => {
     if (!quiet) setLoading(true)
     try { const result = await loadAttendanceDashboard(forceNetwork); setData(result); setError(''); setSelectedId((current) => result.sessions.some((session) => session.id === current) ? current : result.sessions[0]?.id ?? '') }
@@ -103,7 +112,7 @@ export default function AttendancePage(_props: { role: Role; actorName: string }
     } else {
       setEditingSessionId('')
       setOfferingProgramme('')
-      setForm({ offeringId: '', classDate: dateToday(), startTime: '09:00', endTime: '10:00', location: '', studyMode: 'On-site', emailNotifications: false, useFence: true, latitude: '', longitude: '', radius: '100' })
+      setForm({ offeringId: '', ...nextClassTimes(), location: '', studyMode: 'On-site', emailNotifications: false, useFence: true, latitude: '', longitude: '', radius: '100' })
     }
     setShowSchedule(true)
   }
