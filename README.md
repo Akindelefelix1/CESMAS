@@ -42,7 +42,7 @@ npm test
 - Responsive institution workspace with role-based navigation, profile settings, notifications and theme toggle.
 - Institution onboarding, sign-in, remember-me sessions, invitation acceptance and login alert preferences wired to the API.
 - Password reset for institution, student, and applicant tracking accounts, using emailed one-time codes.
-- Accepted applicants are automatically signed in to the student dashboard from their verified applicant session; pending applicants remain in the application tracker.
+- Accepted applicants can choose to activate their student session and continue to the dashboard from the application tracker; pending applicants remain in the tracker.
 - Institution role permissions, member management, academic structure, teaching staff, fixed lecture schedules and student deferment requests wired to the API.
 - Admission link management, public application submission, applicant directory, application status decisions and application detail wired to the API.
 - Institutional dashboard, finance and remaining module workspaces still use local demonstration data unless stated above. Student portal registration, identity summary and admission history are loaded from the authenticated API.

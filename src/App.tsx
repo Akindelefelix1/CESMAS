@@ -119,6 +119,7 @@ function App(){
   if(location.pathname==='/institution/login')return <Suspense fallback={<LoadingState label="Loading institution sign in..."/>}><InstitutionLoginPage onLogin={onInstitutionLogin}/></Suspense>;
   if(location.pathname==='/institution/forgot-password')return <Suspense fallback={<LoadingState label="Loading password reset..."/>}><PasswordResetPage audience="institution"/></Suspense>;
   if(location.pathname==='/institution/invitation/accept')return <Suspense fallback={<LoadingState label="Loading institution invitation..."/>}><InstitutionInvitationAcceptPage/></Suspense>;
+  if(location.pathname==='/student/activate')return <Suspense fallback={<LoadingState label="Loading student account setup..."/>}><InstitutionInvitationAcceptPage/></Suspense>;
   if(location.pathname==='/institution/login-alerts/unsubscribe')return <Suspense fallback={<LoadingState label="Loading notification settings..."/>}><LoginAlertUnsubscribePage/></Suspense>;
   if(!apiAuth)return <Navigate to="/institution/login" replace state={{from:location.pathname}}/>;
  if(apiAuth&&accessPolicyLoading)return <LoadingState label="Loading your institution permissions..."/>;

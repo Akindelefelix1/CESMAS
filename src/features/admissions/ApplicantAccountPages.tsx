@@ -47,6 +47,7 @@ export function ApplicantLoginPage() {
   const [searchParams] = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -55,7 +56,7 @@ export function ApplicantLoginPage() {
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not sign in.') }
     finally { setBusy(false) }
   }
-  return <ApplicantLayout><section className="applicant-login-card" aria-busy={busy}><span className="public-form-icon"><GraduationCap size={18}/></span><span className="public-eyebrow">APPLICANT ACCOUNT</span><h1>Sign in to track progress</h1><p>Use your verified email address and password to view your applications.</p><form onSubmit={submit} noValidate><label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/></label>{error && <div className="public-form-error" role="alert">{error}</div>}<button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15}/></button></form><p className="applicant-account-switch">Forgot your password? <Link to="/applicant/forgot-password">Reset it</Link></p><p className="applicant-account-switch">New applicant? <Link to="/applicant/register">Create an account</Link></p></section></ApplicantLayout>
+  return <ApplicantLayout><section className="applicant-login-card" aria-busy={busy}><span className="public-form-icon"><GraduationCap size={18}/></span><span className="public-eyebrow">APPLICANT ACCOUNT</span><h1>Sign in to track progress</h1><p>Use your verified email address and password to view your applications.</p><form onSubmit={submit} noValidate><label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label><label>Password<span className="public-input-wrap"><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/><button className="public-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={15}/> : <Eye size={15}/>}</button></span></label>{error && <div className="public-form-error" role="alert">{error}</div>}<button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15}/></button></form><p className="applicant-account-switch">Forgot your password? <Link to="/applicant/forgot-password">Reset it</Link></p><p className="applicant-account-switch">New applicant? <Link to="/applicant/register">Create an account</Link></p></section></ApplicantLayout>
 }
 
 export function StudentLoginPage() {
@@ -145,30 +146,86 @@ export function ApplicantPortalPage() {
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const [payingId, setPayingId] = useState('')
+  const [activatingStudent, setActivatingStudent] = useState(false)
   const [signedIn, setSignedIn] = useState(Boolean(getApplicantAuth()))
   const navigate = useNavigate()
+
   const refresh = useCallback(() => {
-    setBusy(true); setError('')
-    void loadApplicantApplications().then((loaded) => {
-      setApplications(loaded)
-      if (loaded.some((application) => application.status === 'Accepted')) navigate('/student/login', { replace: true })
-    }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not load applications.')).finally(() => setBusy(false))
-  }, [navigate])
+    setBusy(true)
+    setError('')
+    void loadApplicantApplications()
+      .then(setApplications)
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not load applications.'))
+      .finally(() => setBusy(false))
+  }, [])
+
   useEffect(() => {
     if (!signedIn) return
     refresh()
-    const interval = window.setInterval(() => { if (document.visibilityState === 'visible') refresh() }, 20_000)
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refresh()
+    }, 20_000)
     return () => window.clearInterval(interval)
   }, [refresh, signedIn])
-  useEffect(() => { const syncSession = () => setSignedIn(Boolean(getApplicantAuth())); window.addEventListener('cesmas-applicant-auth-change', syncSession); return () => window.removeEventListener('cesmas-applicant-auth-change', syncSession) }, [])
-  const logout = async () => { await signOutApplicant(); setSignedIn(false); setApplications([]); navigate('/applicant/login', { replace: true }) }
-  const payApplication = async (application: AdmissionApplication) => {
-    setPayingId(application.id); setError('')
-    try { const checkout = await startAdmissionPayment(application.id, application.email); window.location.assign(checkout.checkoutUrl) }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not start application fee payment.') }
-    finally { setPayingId('') }
+
+  useEffect(() => {
+    const syncSession = () => setSignedIn(Boolean(getApplicantAuth()))
+    window.addEventListener('cesmas-applicant-auth-change', syncSession)
+    return () => window.removeEventListener('cesmas-applicant-auth-change', syncSession)
+  }, [])
+
+  const logout = async () => {
+    await signOutApplicant()
+    setSignedIn(false)
+    setApplications([])
+    navigate('/applicant/login', { replace: true })
   }
+
+  const payApplication = async (application: AdmissionApplication) => {
+    setPayingId(application.id)
+    setError('')
+    try {
+      const checkout = await startAdmissionPayment(application.id, application.email)
+      window.location.assign(checkout.checkoutUrl)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not start application fee payment.')
+    } finally {
+      setPayingId('')
+    }
+  }
+
+  const continueToStudentDashboard = async () => {
+    setActivatingStudent(true)
+    setError('')
+    try {
+      const result = await activateAcceptedStudentAccount()
+      navigate(result.activated ? '/' : '/student/login', { replace: true })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not open your student portal.')
+    } finally {
+      setActivatingStudent(false)
+    }
+  }
+
   if (!signedIn) return <ApplicantLayout><section className="public-message-card"><h1>Sign in to view your applications</h1><p>Your application progress is private to your verified applicant account.</p><Link className="button primary" to="/applicant/login">Applicant sign in <ArrowRight size={15}/></Link></section></ApplicantLayout>
+
   const session = getApplicantAuth()
-  return <ApplicantLayout><section className="applicant-portal-card" aria-busy={busy}><header className="applicant-portal-heading"><div><span className="public-eyebrow">APPLICANT PORTAL</span><h1>Your applications</h1><p>{session?.user.name} · {session?.user.email}</p></div><div><button className="button secondary small" onClick={refresh} disabled={busy}><RefreshCw size={14}/> Refresh</button><button className="button secondary small" onClick={() => void logout()}><LogOut size={14}/> Sign out</button></div></header>{error && <div className="public-form-error" role="alert">{error}<button className="text-link" onClick={refresh}>Retry</button></div>}{busy ? <p className="applicant-portal-empty" role="status">Loading your applications…</p> : applications.length ? <div className="applicant-application-list">{applications.map((application) => <article className="applicant-application-row" aria-busy={payingId === application.id} key={application.id}><div><b>{application.cycleTitle}</b><span>{application.programme} · {application.academicSession}</span><small>Reference {application.id} · Submitted {application.submitted}</small></div><div><strong className={`badge ${application.status === 'Accepted' || application.status === 'Offer issued' ? 'success' : application.status === 'Under review' || application.status === 'Payment required' ? 'pending' : 'neutral'}`}>{application.status}</strong><small>{application.feeStatus === 'Pending' ? `Fee due: ${application.currency} ${application.feeAmount.toLocaleString('en-NG')}` : application.feeStatus === 'Paid' ? 'Fee paid' : 'No application fee'}</small>{application.feeStatus === 'Pending' && <button className="button primary small" disabled={payingId === application.id} onClick={() => void payApplication(application)}>{payingId === application.id ? 'Opening checkout…' : 'Pay fee'} <ArrowRight size={13}/></button>}</div></article>)}</div> : <div className="applicant-portal-empty">No applications are linked to this account yet. Start from an admission link shared by your institution.</div>}</section></ApplicantLayout>
+  return <ApplicantLayout><section className="applicant-portal-card" aria-busy={busy || activatingStudent || Boolean(payingId)}>
+    <header className="applicant-portal-heading">
+      <div><span className="public-eyebrow">APPLICANT PORTAL</span><h1>Your applications</h1><p>{session?.user.name} · {session?.user.email}</p></div>
+      <div><button className="button secondary small" onClick={refresh} disabled={busy || activatingStudent}><RefreshCw size={14}/> Refresh</button><button className="button secondary small" onClick={() => void logout()} disabled={activatingStudent}><LogOut size={14}/> Sign out</button></div>
+    </header>
+    {error && <div className="public-form-error" role="alert">{error}<button className="text-link" onClick={refresh}>Retry</button></div>}
+    {busy ? <p className="applicant-portal-empty" role="status">Loading your applications…</p> : applications.length ? <div className="applicant-application-list">
+      {applications.map((application) => <article className="applicant-application-row" aria-busy={payingId === application.id || activatingStudent} key={application.id}>
+        <div><b>{application.cycleTitle}</b><span>{application.programme} · {application.academicSession}</span><small>Reference {application.id} · Submitted {application.submitted}</small></div>
+        <div>
+          <strong className={'badge ' + (application.status === 'Accepted' || application.status === 'Offer issued' ? 'success' : application.status === 'Under review' || application.status === 'Payment required' ? 'pending' : 'neutral')}>{application.status}</strong>
+          <small>{application.feeStatus === 'Pending' ? 'Fee due: ' + application.currency + ' ' + application.feeAmount.toLocaleString('en-NG') : application.feeStatus === 'Paid' ? 'Fee paid' : 'No application fee'}</small>
+          {application.feeStatus === 'Pending' && <button className="button primary small" disabled={payingId !== '' || activatingStudent} onClick={() => void payApplication(application)}>{payingId === application.id ? 'Opening checkout…' : 'Pay fee'} <ArrowRight size={13}/></button>}
+          {application.status === 'Accepted' && <button className="button primary small" disabled={activatingStudent || payingId !== ''} onClick={() => void continueToStudentDashboard()}>{activatingStudent ? 'Opening student portal…' : 'Continue to student dashboard'} <ArrowRight size={13}/></button>}
+        </div>
+      </article>)}
+    </div> : <div className="applicant-portal-empty">No applications are linked to this account yet. Start from an admission link shared by your institution.</div>}
+  </section></ApplicantLayout>
 }
