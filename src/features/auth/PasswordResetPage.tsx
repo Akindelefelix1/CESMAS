@@ -7,7 +7,7 @@ import { requestApplicantPasswordReset, resetApplicantPassword } from '../admiss
 import '../admissions/applicant-access.css'
 import './institution-onboarding.css'
 
-type Audience = 'institution' | 'applicant'
+type Audience = 'institution' | 'student' | 'applicant'
 
 export function PasswordResetPage({ audience }: { audience: Audience }) {
   const [email, setEmail] = useState('')
@@ -21,14 +21,15 @@ export function PasswordResetPage({ audience }: { audience: Audience }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const institution = audience === 'institution'
-  const loginPath = institution ? '/institution/login' : '/student/login'
-  const Icon = institution ? Building2 : GraduationCap
+  const institutionalAccount = audience !== 'applicant'
+  const student = audience === 'student'
+  const loginPath = audience === 'institution' ? '/institution/login' : student ? '/student/login' : '/applicant/login'
+  const Icon = audience === 'institution' ? Building2 : GraduationCap
 
   const submitEmail = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setBusy(true); setError(''); setNotice('')
     try {
-      if (institution) await requestInstitutionPasswordReset(email)
+      if (institutionalAccount) await requestInstitutionPasswordReset(email)
       else await requestApplicantPasswordReset(email)
       setEmail(normalizeEmailAddress(email)); setCodeSent(true)
       setNotice('If an account matches that email, a reset code has been sent. Check your inbox and spam folder.')
@@ -41,7 +42,7 @@ export function PasswordResetPage({ audience }: { audience: Audience }) {
     if (password !== confirmPassword) { setError('Passwords do not match.'); return }
     setBusy(true)
     try {
-      if (institution) await resetInstitutionPassword(email, code.trim(), password)
+      if (institutionalAccount) await resetInstitutionPassword(email, code.trim(), password)
       else await resetApplicantPassword(email, code.trim(), password)
       setComplete(true)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not reset your password.') }
@@ -51,7 +52,7 @@ export function PasswordResetPage({ audience }: { audience: Audience }) {
   const resendCode = async () => {
     setBusy(true); setError(''); setNotice('')
     try {
-      if (institution) await requestInstitutionPasswordReset(email)
+      if (institutionalAccount) await requestInstitutionPasswordReset(email)
       else await requestApplicantPasswordReset(email)
       setCode('')
       setNotice('If an account matches that email, a reset code has been sent. Check your inbox and spam folder.')
@@ -59,12 +60,12 @@ export function PasswordResetPage({ audience }: { audience: Audience }) {
     finally { setBusy(false) }
   }
 
-  return <main className={`public-access ${institution ? 'institution-onboarding' : ''}`}>
-    <header className="public-access-header"><Link className="public-access-brand" to={loginPath}><span><Icon size={19}/></span><b>cephas <small>HIGHERED</small></b></Link><span>{institution ? 'INSTITUTION MEMBER' : 'STUDENT ACCESS'}</span></header>
-    <div className={`public-access-content ${institution ? 'onboarding-content' : ''}`}>
+  return <main className={`public-access ${institutionalAccount ? 'institution-onboarding' : ''}`}>
+    <header className="public-access-header"><Link className="public-access-brand" to={loginPath}><span><Icon size={19}/></span><b>cephas <small>HIGHERED</small></b></Link><span>{student ? 'STUDENT ACCESS' : audience === 'institution' ? 'INSTITUTION MEMBER' : 'APPLICANT ACCOUNT'}</span></header>
+    <div className={`public-access-content ${institutionalAccount ? 'onboarding-content' : ''}`}>
       <section className="applicant-login-card institution-login-card" aria-busy={busy}>
         <span className="public-form-icon"><Icon size={18}/></span>
-        <span className="public-eyebrow">{institution ? 'INSTITUTION PORTAL' : 'STUDENT ACCESS'}</span>
+        <span className="public-eyebrow">{student ? 'STUDENT PORTAL' : audience === 'institution' ? 'INSTITUTION PORTAL' : 'APPLICANT ACCOUNT'}</span>
         <h1>{complete ? 'Password updated' : codeSent ? 'Choose a new password' : 'Forgot password?'}</h1>
         <p>{complete ? 'Your password has been changed. Sign in with your new password.' : codeSent ? `Enter the six-digit code sent to ${email}, then set a new password.` : 'Enter the email address on your account and we’ll send you a password reset code.'}</p>
         {complete ? <Link className="button primary public-submit" to={loginPath}>Return to sign in <ArrowRight size={15}/></Link> : !codeSent ? <form onSubmit={submitEmail} noValidate>

@@ -10,6 +10,7 @@ import './role-structure-snapshot.css'
 import { getAssignedProgrammes } from '@/features/academics/tutor-assignments'
 import { getCourseOfferings, getCourseRegistrations } from '@/features/registration/registration-store'
 import { students } from '@/mocks/data'
+import { loadCurrentStudentRegistrationDashboard, type RegistrationDashboard } from '@/features/registration/registration-api'
 
 type MetricData = { label: string; value: string; note: string; tone: string; icon: ReactNode }
 type DashboardLink = { label: string; description: string; path: string; icon: ReactNode }
@@ -145,15 +146,22 @@ function OperationsDashboard({ profile, actorName, onNavigate }: { profile: Oper
   return <div className="page role-dashboard"><PageHeading eyebrow={profile.eyebrow} title={profile.title} description={isClassTutor ? assignedProgrammes.length ? `Your teaching workspace is limited to ${assignedProgrammes.join(', ')}.` : 'No programmes are assigned to your profile yet. Ask an administrator to configure your teaching assignment.' : profile.description} actions={<button className="button secondary" onClick={() => onNavigate(profile.links[0]!.path)}>Open workspace <ArrowRight size={14}/></button>}/><section className="metric-grid role-metrics">{metrics.map((metric) => <MetricCard key={metric.label} metric={metric}/>)}</section>{!isClassTutor && <section className="card role-structure-snapshot"><div><h2>Institution academic structure</h2><p>Current organization totals</p></div><div className="role-structure-counts"><span><b>{faculties}</b> Faculties</span><span><b>{structure.departments.length}</b> Departments</span><span><b>{structure.programmes.length}</b> Programmes</span><span><b>{structure.units.length - faculties}</b> Other units</span></div></section>}<section className="role-dashboard-grid"><Queue title={profile.queueTitle} items={profile.items} onNavigate={onNavigate}/><div className="role-dashboard-side"><section className="card role-spotlight"><span className="role-spotlight-icon"><ShieldCheck size={17}/></span><div><h2>{profile.spotlightTitle}</h2><p>{isClassTutor ? 'Only students, courses, enrolments and attendance from your assigned programmes are available in your workspaces.' : profile.spotlight}</p></div></section><section className="card role-links-card"><div className="card-head"><div><h2>Quick access</h2><p>Common {profile.eyebrow.toLowerCase()} tasks</p></div></div><QuickLinks links={profile.links} onNavigate={onNavigate}/></section></div></section></div>
 }
 
-function PortalDashboard({ role, onNavigate }: { role: 'Student' | 'Parent / Sponsor' | 'Alumnus'; onNavigate: (path: string) => void }) {
+function PortalDashboard({ role, actorName, onNavigate }: { role: 'Student' | 'Parent / Sponsor' | 'Alumnus'; actorName: string; onNavigate: (path: string) => void }) {
   const student = role === 'Student'
-  const admittedApplicant = student && getApplicantSession()?.status === 'Accepted' ? getApplicantSession() : null
+  const [studentSummary, setStudentSummary] = useState<RegistrationDashboard | null>(null)
+  const [studentSummaryError, setStudentSummaryError] = useState('')
+  useEffect(() => {
+    if (!student) return
+    let active = true
+    void loadCurrentStudentRegistrationDashboard().then((summary) => { if (active) { setStudentSummary(summary); setStudentSummaryError('') } }).catch((cause: unknown) => { if (active) setStudentSummaryError(cause instanceof Error ? cause.message : 'Could not load your student overview.') })
+    return () => { active = false }
+  }, [student])
   const sponsor = role === 'Parent / Sponsor'
   const metrics: MetricData[] = student ? [
-    ...(admittedApplicant ? [{ label: 'Admission status', value: 'Accepted', note: admittedApplicant.programme, tone: 'green', icon: <GraduationCap size={16}/> }] : []),
-    { label: 'Registered courses', value: '6', note: '2026/2027 first semester', tone: 'blue', icon: <BookOpen size={16}/> },
-    { label: 'Attendance', value: '94%', note: 'above the 75% requirement', tone: 'green', icon: <Check size={16}/> },
-    { label: 'Outstanding fees', value: '₦85,000', note: 'tuition balance', tone: 'amber', icon: <Wallet size={16}/> },
+    { label: 'Registered courses', value: studentSummary ? String(studentSummary.summary.registrationCount) : '—', note: studentSummary?.currentSession ?? 'Current academic session', tone: 'blue', icon: <BookOpen size={16}/> },
+    { label: 'Registered credits', value: studentSummary ? String(studentSummary.summary.totalCredits) : '—', note: 'Current semester', tone: 'green', icon: <Check size={16}/> },
+    { label: 'Student record', value: studentSummary?.student?.status ?? (studentSummaryError ? 'Unavailable' : 'Loading'), note: studentSummary?.student ? studentSummary.student.programme + (studentSummary.student.level ? ' · ' + studentSummary.student.level : '') : studentSummaryError || 'Loading your institution record', tone: 'purple', icon: <GraduationCap size={16}/> },
+    { label: 'Available courses', value: studentSummary ? String(studentSummary.offerings.length) : '—', note: 'Open for registration', tone: 'purple', icon: <GraduationCap size={16}/> },
   ] : sponsor ? [
     { label: 'Linked student', value: 'Amara Okafor', note: 'Computer Science · 300 Level', tone: 'blue', icon: <GraduationCap size={16}/> },
     { label: 'Current term balance', value: '₦85,000', note: 'no overdue charges', tone: 'amber', icon: <Wallet size={16}/> },
@@ -164,7 +172,7 @@ function PortalDashboard({ role, onNavigate }: { role: 'Student' | 'Parent / Spo
     { label: 'Alumni events', value: '3', note: 'upcoming this term', tone: 'purple', icon: <CalendarDays size={16}/> },
   ]
   const title = student ? 'My learning dashboard' : sponsor ? 'Student account overview' : 'Alumni dashboard'
-  const description = student ? admittedApplicant ? `Welcome, ${admittedApplicant.name}. Your admission to ${admittedApplicant.programme} is accepted and student access is active.` : 'Your courses, academic progress and next steps for the semester.' : sponsor ? 'A clear view of your linked student’s fees, key dates and payment activity.' : 'Keep your alumni profile, academic documents and university connections up to date.'
+  const description = student ? 'Welcome, ' + actorName + '. Your course registration, results, attendance and student services are available here.' : sponsor ? 'A clear view of your linked student’s fees, key dates and payment activity.' : 'Keep your alumni profile, academic documents and university connections up to date.'
   const links: DashboardLink[] = student ? [
     { label: 'Course registration', description: 'Review your semester course plan', path: '/registration', icon: <ClipboardList size={17}/> },
     { label: 'Results & transcripts', description: 'Check published results', path: '/results', icon: <FileCheck2 size={17}/> },
@@ -178,9 +186,9 @@ function PortalDashboard({ role, onNavigate }: { role: 'Student' | 'Parent / Spo
     { label: 'Alumni news', description: 'Read university announcements', path: '/communication', icon: <MessageCircle size={17}/> },
   ]
   const items: QueueItem[] = student ? [
-    { title: 'CSC 301 lecture', detail: 'Today · 1:00 PM · Lecture Theatre 2', count: 'Next', path: '/calendar' },
-    { title: 'Course registration closes', detail: 'Complete your semester plan by 5:00 PM', count: 'Today', path: '/registration' },
-    { title: 'Results review', detail: 'Two course results published this week', count: '2', path: '/results' },
+    { title: 'Review course registration', detail: 'View your selected courses and their approval status', count: 'Open', path: '/registration' },
+    { title: 'Check published results', detail: 'See results released by your institution', count: 'Open', path: '/results' },
+    { title: 'View academic calendar', detail: 'Check dates and institution announcements', count: 'Open', path: '/calendar' },
   ] : sponsor ? [
     { title: 'Tuition instalment', detail: 'Balance due 15 December 2026', count: '₦85k', path: '/finance' },
     { title: 'Semester progress', detail: 'Week 11 of 15 · First semester', count: '73%', path: '/calendar' },
@@ -223,7 +231,7 @@ function FinanceDashboard({ onNavigate }: { onNavigate: (path: string) => void }
 }
 
 export function RoleDashboard({ role, actorName = role, onNavigate }: { role: Role; actorName?: string; onNavigate: (path: string) => void }) {
-  if (role === 'Student' || role === 'Parent / Sponsor' || role === 'Alumnus') return <PortalDashboard role={role} onNavigate={onNavigate}/>
+  if (role === 'Student' || role === 'Parent / Sponsor' || role === 'Alumnus') return <PortalDashboard role={role} actorName={actorName} onNavigate={onNavigate}/>
   if (role === 'Applicant') return <ApplicantDashboard onNavigate={onNavigate}/>
   if (role === 'Finance Officer' || role === 'Bursar') return <FinanceDashboard onNavigate={onNavigate}/>
   const profile = operationsProfiles[role]

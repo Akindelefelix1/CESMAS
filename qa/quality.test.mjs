@@ -216,6 +216,14 @@ test('applicant registration confirms passwords and previews each password field
   assert.equal(await evaluate('document.querySelectorAll("input[autocomplete=new-password]")[1]?.type'), 'text')
 })
 
+test('legacy student dashboard route sends accounts through student sign in', async () => {
+  await evaluate('localStorage.removeItem("cesmas.auth.v1"); sessionStorage.removeItem("cesmas.auth.session.v1")')
+  await evaluate('localStorage.removeItem("cesmas.applicant.auth.v1")')
+  await visit('/student/dashboard')
+  assert.equal(await evaluate('document.querySelector("h1")?.innerText.trim()'), 'Sign in to CESMAS')
+  assert.equal(await evaluate('location.pathname'), '/student/login')
+})
+
 test('profile settings opens as a full page rather than a dialog', async () => {
   await visit('/settings/profile')
   await waitFor('document.querySelector("h1")?.innerText.trim() === "Profile settings"', 'profile settings page')

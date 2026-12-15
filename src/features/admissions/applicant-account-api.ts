@@ -1,4 +1,4 @@
-import { fetchApi } from '@/features/auth/api-auth'
+import { fetchApi, saveApiAuth, type AuthResponse } from '@/features/auth/api-auth'
 import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
 import type { AdmissionApplication } from './admissions-api'
 
@@ -10,6 +10,8 @@ export type ApplicantAccountSession = {
 
 const applicantSessionKey = 'cesmas.applicant.auth.v1'
 type ApiError = { message?: string | string[] }
+export type AcceptedStudentActivation = { activated: true } | { activated: false; institutions: { id: string; name: string }[] }
+let acceptedStudentActivation: { institutionId: string | null; promise: Promise<AcceptedStudentActivation> } | null = null
 
 export function getApplicantAuth(): ApplicantAccountSession | null {
   try {
@@ -84,6 +86,23 @@ export async function applicantRequest(path: string, init: RequestInit = {}): Pr
 
 export async function loadApplicantApplications(): Promise<AdmissionApplication[]> {
   return read(await applicantRequest('/admissions/public/applicants/applications'), 'Could not load your applications')
+}
+
+export function activateAcceptedStudentAccount(institutionId?: string): Promise<AcceptedStudentActivation> {
+  const selectedInstitution = institutionId ?? null
+  if (acceptedStudentActivation?.institutionId === selectedInstitution) return acceptedStudentActivation.promise
+  let promise: Promise<AcceptedStudentActivation>
+  promise = (async () => {
+    const result = await read<AuthResponse | { institutions: { id: string; name: string }[] }>(await applicantRequest('/admissions/public/applicants/student-session', { method: 'POST', body: JSON.stringify(institutionId ? { institutionId } : {}) }), 'Could not open your student account')
+    if ('accessToken' in result) {
+      saveApiAuth(result)
+      await signOutApplicant()
+      return { activated: true as const }
+    }
+    return { activated: false as const, institutions: result.institutions }
+  })().finally(() => { if (acceptedStudentActivation?.promise === promise) acceptedStudentActivation = null })
+  acceptedStudentActivation = { institutionId: selectedInstitution, promise }
+  return promise
 }
 
 export async function signOutApplicant(): Promise<void> {

@@ -64,6 +64,10 @@ export async function loadCourseRoster(query: RegistrationQuery, offeringId: str
   return read<{ registrations: RegistrationRow[]; total: number; page: number; pageSize: number; totalPages: number }>(await authenticatedRequest(`/registration/selections?${params}`), 'Could not load course roster')
 }
 
+export async function loadCurrentStudentRegistrationDashboard(): Promise<RegistrationDashboard> {
+  return read(await authenticatedRequest('/registration/dashboard'), 'Could not load your student overview')
+}
+
 export async function loadRegistrationPage(query: RegistrationQuery, page: number, pageSize = 100) {
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), academicSession: query.academicSession, semester: query.semester, export: 'true' })
   if (query.programme !== 'All programmes') params.set('programme', query.programme)

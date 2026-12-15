@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, Eye, EyeOff, GraduationCap, LogOut, RefreshCw } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { getApplicantAuth, loadApplicantApplications, loginApplicantAccount, registerApplicantAccount, resendApplicantAccountVerification, signOutApplicant, verifyApplicantAccount } from './applicant-account-api'
+import { activateAcceptedStudentAccount, getApplicantAuth, loadApplicantApplications, loginApplicantAccount, registerApplicantAccount, resendApplicantAccountVerification, signOutApplicant, verifyApplicantAccount } from './applicant-account-api'
 import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
+import { clearApiAuth, getApiAuth, signIn } from '@/features/auth/api-auth'
 import { startAdmissionPayment, type AdmissionApplication } from './admissions-api'
 import './applicant-access.css'
 
@@ -54,7 +55,7 @@ export function ApplicantLoginPage() {
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not sign in.') }
     finally { setBusy(false) }
   }
-  return <ApplicantLayout><section className="applicant-login-card" aria-busy={busy}><span className="public-form-icon"><GraduationCap size={18}/></span><span className="public-eyebrow">APPLICANT ACCOUNT</span><h1>Sign in to track progress</h1><p>Use your verified email address and password to view your applications.</p><form onSubmit={submit} noValidate><label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/></label>{error && <div className="public-form-error" role="alert">{error}</div>}<button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15}/></button></form><p className="applicant-account-switch">Forgot your password? <Link to="/student/forgot-password">Reset it</Link></p><p className="applicant-account-switch">New applicant? <Link to="/applicant/register">Create an account</Link></p></section></ApplicantLayout>
+  return <ApplicantLayout><section className="applicant-login-card" aria-busy={busy}><span className="public-form-icon"><GraduationCap size={18}/></span><span className="public-eyebrow">APPLICANT ACCOUNT</span><h1>Sign in to track progress</h1><p>Use your verified email address and password to view your applications.</p><form onSubmit={submit} noValidate><label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/></label>{error && <div className="public-form-error" role="alert">{error}</div>}<button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15}/></button></form><p className="applicant-account-switch">Forgot your password? <Link to="/applicant/forgot-password">Reset it</Link></p><p className="applicant-account-switch">New applicant? <Link to="/applicant/register">Create an account</Link></p></section></ApplicantLayout>
 }
 
 export function StudentLoginPage() {
@@ -64,12 +65,35 @@ export function StudentLoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [institutions, setInstitutions] = useState<{ id: string; name: string }[]>([])
+  const [selectedInstitutionId, setSelectedInstitutionId] = useState('')
+  const [hasApplicantSession, setHasApplicantSession] = useState(Boolean(getApplicantAuth()))
+  useEffect(() => {
+    if (getApiAuth()?.user.role === 'Student') { navigate('/', { replace: true }); return }
+    if (!getApplicantAuth()) return
+    void activateAcceptedStudentAccount().then((result) => {
+      if (result.activated) navigate('/', { replace: true })
+      else { setInstitutions(result.institutions); setSelectedInstitutionId(result.institutions[0]?.id ?? '') }
+    }).catch((cause: unknown) => {
+      const message = cause instanceof Error ? cause.message : 'Your admission is not accepted yet.'
+      if (/not been accepted/i.test(message)) navigate('/applicant/portal', { replace: true })
+      else { if (!getApplicantAuth()) setHasApplicantSession(false); setError(message) }
+    })
+  }, [navigate])
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setBusy(true); setError('')
     try {
-      await loginApplicantAccount(email.trim(), password)
-      navigate('/applicant/portal', { replace: true })
+      if (hasApplicantSession) {
+        const result = await activateAcceptedStudentAccount(selectedInstitutionId || undefined)
+        if (result.activated) navigate('/', { replace: true })
+        else { setInstitutions(result.institutions); setSelectedInstitutionId(result.institutions[0]?.id ?? '') }
+        return
+      }
+      const session = await signIn(email.trim(), password)
+      if (session.user.role !== 'Student') { clearApiAuth(); throw new Error('This account is not enabled for student access. Sign in with your applicant account to track your application.') }
+      navigate('/', { replace: true })
     } catch (cause) {
+      if (!getApplicantAuth()) setHasApplicantSession(false)
       setError(cause instanceof Error ? cause.message : 'Could not sign in.')
     } finally { setBusy(false) }
   }
@@ -77,16 +101,17 @@ export function StudentLoginPage() {
     <span className="public-form-icon"><GraduationCap size={18}/></span>
     <span className="public-eyebrow">STUDENT ACCESS</span>
     <h1>Sign in to CESMAS</h1>
-    <p>Use the verified email and password for your application account to check your admission progress.</p>
+    <p>Use your student account to open the full student portal. Applicants can sign in to track admission progress.</p>
     <form onSubmit={submit} noValidate>
-      <label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label>
-      <label>Password<span className="public-input-wrap"><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/><button className="public-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={15}/> : <Eye size={15}/>}</button></span></label>
+      {institutions.length > 0 && <label>Choose your institution<select required value={selectedInstitutionId} onChange={(event) => setSelectedInstitutionId(event.target.value)}>{institutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}</option>)}</select></label>}
+      {!hasApplicantSession && <><label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label>
+      <label>Password<span className="public-input-wrap"><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/><button className="public-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={15}/> : <Eye size={15}/>}</button></span></label></>}
       {error && <div className="public-form-error" role="alert">{error}</div>}
-      <button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15}/></button>
+      <button className="button primary public-submit" type="submit" disabled={busy || (institutions.length > 1 && !selectedInstitutionId)}>{busy ? 'Signing in…' : institutions.length ? 'Continue to student portal' : 'Sign in'} <ArrowRight size={15}/></button>
     </form>
     <p className="applicant-account-switch">Forgot your password? <Link to="/student/forgot-password">Reset it</Link></p>
-    <p className="applicant-account-switch">New applicant? <Link to="/applicant/register">Create an account</Link></p>
-    <p className="public-form-footnote">Student self-service accounts are not enabled yet. This sign-in opens your applicant portal.</p>
+    <p className="applicant-account-switch">Applicant tracking? <Link to="/applicant/login">Sign in to your applicant account</Link></p>
+    <p className="public-form-footnote">When your admission is accepted, use your verified applicant account here to activate student portal access.</p>
   </section></ApplicantLayout>
 }
 
@@ -102,8 +127,19 @@ export function ApplicantPortalPage() {
   const [payingId, setPayingId] = useState('')
   const [signedIn, setSignedIn] = useState(Boolean(getApplicantAuth()))
   const navigate = useNavigate()
-  const refresh = () => { setBusy(true); setError(''); void loadApplicantApplications().then(setApplications).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not load applications.')).finally(() => setBusy(false)) }
-  useEffect(() => { if (signedIn) refresh() }, [signedIn])
+  const refresh = useCallback(() => {
+    setBusy(true); setError('')
+    void loadApplicantApplications().then((loaded) => {
+      setApplications(loaded)
+      if (loaded.some((application) => application.status === 'Accepted')) navigate('/student/login', { replace: true })
+    }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not load applications.')).finally(() => setBusy(false))
+  }, [navigate])
+  useEffect(() => {
+    if (!signedIn) return
+    refresh()
+    const interval = window.setInterval(() => { if (document.visibilityState === 'visible') refresh() }, 20_000)
+    return () => window.clearInterval(interval)
+  }, [refresh, signedIn])
   useEffect(() => { const syncSession = () => setSignedIn(Boolean(getApplicantAuth())); window.addEventListener('cesmas-applicant-auth-change', syncSession); return () => window.removeEventListener('cesmas-applicant-auth-change', syncSession) }, [])
   const logout = async () => { await signOutApplicant(); setSignedIn(false); setApplications([]); navigate('/applicant/login', { replace: true }) }
   const payApplication = async (application: AdmissionApplication) => {
