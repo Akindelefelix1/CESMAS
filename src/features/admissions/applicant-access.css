@@ -28,6 +28,9 @@
 .public-form-card label,.applicant-login-card label{display:flex;flex-direction:column;gap:6px;color:#4d586e;font-size:9px;font-weight:600;min-width:0}
 .public-form-card label .public-field-optional{color:#858da0;font-size:8px;font-weight:400}
 .applicant-password-hint{color:#7b869b;font-size:8px;font-weight:400}
+.password-match-feedback{display:flex;align-items:center;gap:5px;margin-top:2px;font-size:9px;font-weight:600;line-height:1.4}
+.password-match-feedback.is-match{color:#248052}
+.password-match-feedback.is-mismatch{color:#c34b43}
 .applicant-verification-notice{padding:8px 10px;border:1px solid #cce8dc;border-radius:6px;background:#f1fbf6;color:#24764e;font-size:9px}
 .applicant-account-card{max-width:440px}
 .applicant-account-switch{margin:4px 0 0;color:#778196;text-align:center;font-size:9px}

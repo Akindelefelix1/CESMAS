@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Building2, Eye, EyeOff, GraduationCap, MailCheck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { fetchApi, saveApiAuth, type AuthResponse } from './api-auth'
 import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
+import { PasswordMatchFeedback } from '@/shared/PasswordMatchFeedback'
+import { TimezoneSelect } from '@/shared/TimezoneSelect'
 import './institution-onboarding.css'
 import '../admissions/applicant-access.css'
 
@@ -71,6 +73,7 @@ function responseMessage(result: ApiError): string {
 
 export function InstitutionOnboardingPage() {
   const [form, setForm] = useState(initial)
+  const [slugEdited, setSlugEdited] = useState(false)
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -83,11 +86,14 @@ export function InstitutionOnboardingPage() {
   const navigate = useNavigate()
 
   const update = (key: keyof Fields, value: string | number) => {
+    if (key === 'slug') setSlugEdited(true)
     setForm((current) => ({
       ...current,
-      [key]: value,
-      ...(key === 'institutionName' && !current.slug
-        ? { slug: String(value).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
+      [key]: key === 'slug' && typeof value === 'string'
+        ? value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
+        : value,
+      ...(key === 'institutionName' && !slugEdited
+        ? { slug: String(value).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) }
         : {}),
     }))
   }
@@ -180,7 +186,7 @@ export function InstitutionOnboardingPage() {
     }
   }
 
-  const field = (key: keyof Fields, label: string, type = 'text', required = true, minLength?: number) => (
+  const field = (key: keyof Fields, label: string, type = 'text', required = true, minLength?: number, description?: string) => (
     <label className="form-label onboarding-field">
       <span>{label}{required && <span className="required-mark" aria-hidden="true"> *</span>}</span>
       <input
@@ -190,6 +196,7 @@ export function InstitutionOnboardingPage() {
         value={form[key]}
         onChange={(event) => update(key, event.target.value)}
       />
+      {description && <small>{description}</small>}
     </label>
   )
 
@@ -200,6 +207,7 @@ export function InstitutionOnboardingPage() {
     visible: boolean,
     onChange: (value: string) => void,
     onToggle: () => void,
+    feedback?: ReactNode,
   ) => (
     <label className="form-label onboarding-field">
       <span>{label}<span className="required-mark" aria-hidden="true"> *</span></span>
@@ -224,6 +232,7 @@ export function InstitutionOnboardingPage() {
           {visible ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </span>
+      {feedback}
     </label>
   )
 
@@ -289,7 +298,11 @@ export function InstitutionOnboardingPage() {
                 <div className="onboarding-section-heading"><span>01</span><div><h2>Institution details</h2><p>Workspace and official contact information</p></div></div>
                 <div className="onboarding-fields">
                   {field('institutionName', 'Institution name')}
-                  {field('slug', 'Workspace URL slug')}
+                  <label className="form-label onboarding-field">
+                    <span>Workspace URL slug<span className="required-mark" aria-hidden="true"> *</span></span>
+                    <input required minLength={3} maxLength={60} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" autoCapitalize="none" spellCheck={false} value={form.slug} onChange={(event) => update('slug', event.target.value)} />
+                    <small>A short, unique identifier for your institution's CESMAS workspace address. It is filled from the institution name and can be edited. Use lowercase letters, numbers and hyphens, for example: hisgrace-university.</small>
+                  </label>
                   <label className="form-label onboarding-field">
                     <span>Institution type<span className="required-mark" aria-hidden="true"> *</span></span>
                     <select required value={form.institutionType} onChange={(event) => update('institutionType', event.target.value)}>
@@ -321,7 +334,11 @@ export function InstitutionOnboardingPage() {
                   )}
                   {field('city', 'City')}
                   {field('postalCode', 'Postal code', 'text', false)}
-                  {field('timezone', 'Timezone (IANA)')}
+                  <label className="form-label onboarding-field">
+                    <span>Institution timezone<span className="required-mark" aria-hidden="true"> *</span></span>
+                    <TimezoneSelect value={form.timezone} onChange={(value) => update('timezone', value)}/>
+                    <small>Used for deadlines, schedules and local dates. Times include the current UTC offset.</small>
+                  </label>
                   {field('currency', 'Currency (ISO 4217)')}
                   <label className="form-label onboarding-field">
                     <span>Academic year starts in<span className="required-mark" aria-hidden="true"> *</span></span>
@@ -340,7 +357,7 @@ export function InstitutionOnboardingPage() {
                   {field('ownerName', 'Administrator full name')}
                   {field('ownerEmail', 'Administrator email', 'email')}
                   {passwordField('owner-password', 'Password (at least 8 characters)', form.ownerPassword, showPassword, (value) => update('ownerPassword', value), () => setShowPassword((shown) => !shown))}
-                  {passwordField('confirm-owner-password', 'Confirm password', confirmPassword, showConfirmPassword, setConfirmPassword, () => setShowConfirmPassword((shown) => !shown))}
+                  {passwordField('confirm-owner-password', 'Confirm password', confirmPassword, showConfirmPassword, setConfirmPassword, () => setShowConfirmPassword((shown) => !shown), <PasswordMatchFeedback password={form.ownerPassword} confirmation={confirmPassword}/>)}
                 </div>
               </section>
 

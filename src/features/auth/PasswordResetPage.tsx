@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ArrowRight, Building2, Eye, EyeOff, GraduationCap } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
+import { PasswordMatchFeedback } from '@/shared/PasswordMatchFeedback'
 import { getLastInstitutionId, requestInstitutionPasswordReset, resetInstitutionPassword } from './api-auth'
 import { requestApplicantPasswordReset, resetApplicantPassword } from '../admissions/applicant-account-api'
 import '../admissions/applicant-access.css'
@@ -76,7 +77,7 @@ export function PasswordResetPage({ audience }: { audience: Audience }) {
         </form> : <form onSubmit={submitPassword} noValidate>
           <label>Verification code<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code"/></label>
           <label>New password<span className="public-input-wrap"><input type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={1024} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters"/><button className="public-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff size={15}/> : <Eye size={15}/>}</button></span></label>
-          <label>Confirm new password<span className="public-input-wrap"><input type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={1024} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Re-enter your password"/><button className="public-password-toggle" type="button" aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'} aria-pressed={showConfirmPassword} onClick={() => setShowConfirmPassword((value) => !value)}>{showConfirmPassword ? <EyeOff size={15}/> : <Eye size={15}/>}</button></span></label>
+          <label>Confirm new password<span className="public-input-wrap"><input type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={1024} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Re-enter your password"/><button className="public-password-toggle" type="button" aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'} aria-pressed={showConfirmPassword} onClick={() => setShowConfirmPassword((value) => !value)}>{showConfirmPassword ? <EyeOff size={15}/> : <Eye size={15}/>}</button></span><PasswordMatchFeedback password={password} confirmation={confirmPassword}/></label>
           {notice && <div className="applicant-verification-notice" role="status">{notice}</div>}
           {error && <div className="public-form-error" role="alert">{error}</div>}
           <button className="button primary public-submit" type="submit" disabled={busy || code.length !== 6}>{busy ? 'Updating password…' : 'Reset password'} <ArrowRight size={15}/></button>
