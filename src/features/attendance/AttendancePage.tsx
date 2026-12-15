@@ -26,18 +26,18 @@ export default function AttendancePage(_props: { role: Role; actorName: string }
   const [reportFilter, setReportFilter] = useState<'All students' | 'Follow-up required'>('All students')
   const [offeringProgramme, setOfferingProgramme] = useState('')
   const [locationBusy, setLocationBusy] = useState(false)
-  const [form, setForm] = useState({ offeringId: '', classDate: dateToday(), startTime: '09:00', endTime: '10:00', location: '', studyMode: 'On-site', useFence: true, latitude: '', longitude: '', radius: '100' })
-  const refresh = useCallback(async (quiet = false) => {
+  const [form, setForm] = useState({ offeringId: '', classDate: dateToday(), startTime: '09:00', endTime: '10:00', location: '', studyMode: 'On-site', emailNotifications: false, useFence: true, latitude: '', longitude: '', radius: '100' })
+  const refresh = useCallback(async (quiet = false, forceNetwork = false) => {
     if (!quiet) setLoading(true)
-    try { const result = await loadAttendanceDashboard(); setData(result); setError(''); setSelectedId((current) => result.sessions.some((session) => session.id === current) ? current : result.sessions[0]?.id ?? '') }
+    try { const result = await loadAttendanceDashboard(forceNetwork); setData(result); setError(''); setSelectedId((current) => result.sessions.some((session) => session.id === current) ? current : result.sessions[0]?.id ?? '') }
     catch (reason) { setError(errText(reason)) }
     finally { if (!quiet) setLoading(false) }
   }, [])
-  useEffect(() => { void refresh(true); const timer = window.setInterval(() => void refresh(true), 20000); return () => window.clearInterval(timer) }, [refresh])
+  useEffect(() => { void refresh(true); const timer = window.setInterval(() => { if (document.visibilityState === 'visible' && document.hasFocus()) void refresh(true, true) }, 20000); return () => window.clearInterval(timer) }, [refresh])
 
   async function refreshClasses() {
     setRefreshing(true)
-    try { await refresh(true) } finally { setRefreshing(false) }
+    try { await refresh(true, true) } finally { setRefreshing(false) }
   }
 
   const sessions = data?.sessions ?? emptySessions
@@ -70,7 +70,7 @@ export default function AttendancePage(_props: { role: Role; actorName: string }
     try {
       if (form.studyMode === 'On-site' && form.useFence && (!form.latitude.trim() || !form.longitude.trim() || !Number.isFinite(Number(form.latitude)) || Math.abs(Number(form.latitude)) > 90 || !Number.isFinite(Number(form.longitude)) || Math.abs(Number(form.longitude)) > 180)) { toast.error('Enter valid venue coordinates or use your live location.'); return }
       const geofence = form.studyMode === 'On-site' && form.useFence ? { latitude: Number(form.latitude), longitude: Number(form.longitude), radiusMeters: Number(form.radius) } : undefined
-      const input = { classDate: form.classDate, startTime: form.startTime, endTime: form.endTime, location: form.location.trim(), studyMode: form.studyMode, ...(geofence ? { geofence } : {}) }
+      const input = { classDate: form.classDate, startTime: form.startTime, endTime: form.endTime, location: form.location.trim(), studyMode: form.studyMode, emailNotifications: form.emailNotifications, ...(geofence ? { geofence } : {}) }
       const result = editingSessionId ? await editAttendanceSession(editingSessionId, input) : await createAttendanceSession({ offeringId: form.offeringId, ...input })
       toast.success(editingSessionId ? 'Class schedule updated' : 'Class scheduled'); setShowSchedule(false); setEditingSessionId(''); await refresh(); setSelectedId(result.id)
     } catch (reason) { toast.error(errText(reason)) } finally { setBusy(false) }
@@ -80,11 +80,11 @@ export default function AttendancePage(_props: { role: Role; actorName: string }
     if (session) {
       setEditingSessionId(session.id)
       setOfferingProgramme(session.programme)
-      setForm({ offeringId: session.courseId, classDate: session.date, startTime: session.startTime, endTime: session.endTime, location: session.location, studyMode: session.studyMode, useFence: Boolean(session.geoFence), latitude: session.geoFence?.latitude === undefined ? '' : String(session.geoFence.latitude), longitude: session.geoFence?.longitude === undefined ? '' : String(session.geoFence.longitude), radius: String(session.geoFence?.radiusMeters ?? 100) })
+      setForm({ offeringId: session.courseId, classDate: session.date, startTime: session.startTime, endTime: session.endTime, location: session.location, studyMode: session.studyMode, emailNotifications: session.emailNotifications, useFence: Boolean(session.geoFence), latitude: session.geoFence?.latitude === undefined ? '' : String(session.geoFence.latitude), longitude: session.geoFence?.longitude === undefined ? '' : String(session.geoFence.longitude), radius: String(session.geoFence?.radiusMeters ?? 100) })
     } else {
       setEditingSessionId('')
       setOfferingProgramme('')
-      setForm({ offeringId: '', classDate: dateToday(), startTime: '09:00', endTime: '10:00', location: '', studyMode: 'On-site', useFence: true, latitude: '', longitude: '', radius: '100' })
+      setForm({ offeringId: '', classDate: dateToday(), startTime: '09:00', endTime: '10:00', location: '', studyMode: 'On-site', emailNotifications: false, useFence: true, latitude: '', longitude: '', radius: '100' })
     }
     setShowSchedule(true)
   }
@@ -172,6 +172,7 @@ export default function AttendancePage(_props: { role: Role; actorName: string }
         {!editingSessionId && <label>Course offering<select required value={form.offeringId} onChange={(event) => { const selectedOffering = availableOfferings.find((item) => item.id === event.target.value); setForm((current) => ({ ...current, offeringId: event.target.value, studyMode: selectedOffering?.studyModes[0] ?? 'On-site', useFence: (selectedOffering?.studyModes[0] ?? 'On-site') === 'On-site' })) }}><option value="">Select course</option>{availableOfferingProgrammes.filter((program) => !offeringProgramme || offeringProgramme === program).map((program) => <optgroup key={program} label={program}>{availableOfferings.filter((item) => item.programme === program).map((item) => <option key={item.id} value={item.id}>{item.code} · {item.title} — {item.level ?? 'Professional programme'} · {item.academicSession} · {item.semester}</option>)}</optgroup>)}</select></label>}
         {!editingSessionId && (data.offerings.length === 0 ? <div className="attendance-offerings-empty"><b>No active course offerings</b><span>Create or activate a course offering in Course registration before scheduling attendance.</span><Link to="/registration" className="button secondary small">Open course registration</Link></div> : availableOfferings.length === 0 ? <small>No active offerings are available for this programme.</small> : <small>{availableOfferings.length} active course offering{availableOfferings.length === 1 ? '' : 's'} available{offeringProgramme ? ` in ${offeringProgramme}` : ` across ${availableOfferingProgrammes.length} programme${availableOfferingProgrammes.length === 1 ? '' : 's'}`}.</small>)}
         {editingSessionId && selected && <div className="attendance-offerings-empty"><b>{selected.courseCode} / {selected.courseTitle}</b><span>{selected.programme} / {selected.academicSession} / {selected.semester}</span></div>}
+        <label className="attendance-email-toggle"><input type="checkbox" checked={form.emailNotifications} disabled={!data.emailNotificationsAvailable && !form.emailNotifications} onChange={(event) => setForm((current) => ({ ...current, emailNotifications: event.target.checked }))}/><span><b>Email students about this class</b><small>Off by default. When enabled, email every student with an approved registration for this course and delivery mode. Editing the class with this enabled sends an updated schedule email.</small>{!data.emailNotificationsAvailable && <small className="attendance-email-unavailable">Email delivery is not configured. Contact your system administrator to enable it.</small>}</span></label>
         <div className="attendance-form-grid"><label>Class date<input type="date" required min={dateToday()} value={form.classDate} onChange={(event) => setForm({ ...form, classDate: event.target.value })}/></label><label>Delivery mode<select value={form.studyMode} onChange={(event) => setForm((current) => ({ ...current, studyMode: event.target.value, useFence: event.target.value === 'On-site' }))}>{(data.offerings.find((item) => item.id === form.offeringId)?.studyModes ?? [form.studyMode]).map((mode) => <option key={mode}>{mode}</option>)}</select></label><label>Starts<input type="time" required value={form.startTime} onChange={(event) => setForm({ ...form, startTime: event.target.value })}/></label><label>Ends<input type="time" required value={form.endTime} onChange={(event) => setForm({ ...form, endTime: event.target.value })}/></label></div>
         <label>Class location<input required maxLength={240} placeholder="e.g. Main Hall, Room 204" value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })}/></label>
         {form.studyMode === 'On-site' && <div className="attendance-geofence-config"><label className="attendance-geofence-toggle"><input type="checkbox" checked={form.useFence} onChange={(event) => setForm({ ...form, useFence: event.target.checked })}/><span><b>Require location check-in</b><small>Students outside the class boundary cannot mark attendance.</small></span></label>{form.useFence && <><div className="attendance-live-location"><span>Set the venue boundary using your current position or enter coordinates manually.</span><button type="button" className="button secondary small" onClick={useLiveLocation} disabled={locationBusy}><MapPin size={14}/>{locationBusy ? 'Finding location...' : 'Use live location'}</button></div><div className="attendance-form-grid"><label>Latitude<input type="number" required step="any" min="-90" max="90" placeholder="6.5244" value={form.latitude} onChange={(event) => setForm({ ...form, latitude: event.target.value })}/></label><label>Longitude<input type="number" required step="any" min="-180" max="180" placeholder="3.3792" value={form.longitude} onChange={(event) => setForm({ ...form, longitude: event.target.value })}/></label></div><label>Boundary radius (metres)<input type="number" required min="20" max="5000" step="1" value={form.radius} onChange={(event) => setForm({ ...form, radius: event.target.value })}/></label><small>Coordinates are checked by the server when students check in. Location access is requested only when you choose Use live location.</small></>}</div>}

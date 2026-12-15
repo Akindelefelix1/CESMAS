@@ -10,6 +10,7 @@ const lastInstitutionKey = 'cesmas.last-institution-id.v1'
 const responseCache = new Map<string, { response: Response; expiresAt: number; pathname: string }>()
 const maxCachedResponses = 160
 let activeMutations = 0
+let responseCacheEpoch = 0
 
 function setMutationProgress(delta: 1 | -1) {
   activeMutations = Math.max(0, activeMutations + delta)
@@ -27,10 +28,15 @@ function cacheDuration(path: string): number {
   if (pathname === '/reports/analytics' || pathname === '/admissions/summary') return 5 * 60_000
   if (pathname === '/finance' || pathname === '/admissions') return 30_000
   if (pathname.includes('/role-permissions') || pathname.includes('/access-policy')) return 60_000
-  return 60_000
+  return 5 * 60_000
+}
+
+function skipMemoryCache(pathname: string) {
+  return pathname === '/auth/audit-log' || pathname.includes('/document')
 }
 
 function invalidateResponseCache(path: string) {
+  responseCacheEpoch += 1
   const segments = path.split('?')[0]?.split('/').filter(Boolean) ?? []
   if (!segments.length) { responseCache.clear(); return }
   const resourcePrefix = `/${segments[0]}`
@@ -74,10 +80,11 @@ export function saveApiAuth(auth: AuthResponse, rememberMe?: boolean): void {
   if (persist) localStorage.setItem(storageKey, JSON.stringify(auth))
   else sessionStorage.setItem(sessionStorageKey, JSON.stringify(auth))
   if (auth.institutionId) localStorage.setItem(lastInstitutionKey, auth.institutionId)
-  if (previousUserId && previousUserId !== auth.user.id) responseCache.clear()
+  if (previousUserId && previousUserId !== auth.user.id) { responseCacheEpoch += 1; responseCache.clear() }
   window.dispatchEvent(new Event('cesmas-auth-change'))
 }
 export function clearApiAuth(): void {
+  responseCacheEpoch += 1
   responseCache.clear()
   localStorage.removeItem(storageKey)
   sessionStorage.removeItem(sessionStorageKey)
@@ -99,8 +106,9 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
   const method = (init.method ?? 'GET').toUpperCase()
   const pathname = path.split('?')[0] ?? path
   const cacheKey = requestCacheKey(auth.user.id, path)
-  const skipMemoryCache = pathname === '/auth/audit-log'
-  if (method === 'GET' && !skipMemoryCache) {
+  const forceNetwork = init.cache === 'reload' || init.cache === 'no-store' || init.cache === 'no-cache'
+  const cacheEpoch = responseCacheEpoch
+  if (method === 'GET' && !forceNetwork && !skipMemoryCache(pathname)) {
     const cached = responseCache.get(cacheKey)
     if (cached && cached.expiresAt > Date.now()) return cached.response.clone()
     if (cached) responseCache.delete(cacheKey)
@@ -129,9 +137,14 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
       throw new Error('Your session expired. Sign in again to continue.')
     }
   }
-  if (method === 'GET' && response.ok) {
+  const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
+  const isJsonResponse = contentType.includes('application/json') || contentType.includes('+json')
+  if (method === 'GET' && response.ok && isJsonResponse && !skipMemoryCache(pathname) && init.cache !== 'no-store' && responseCacheEpoch === cacheEpoch && getApiAuth()?.user.id === auth.user.id) {
     const serverTtl = Number(response.headers.get('x-cesmas-cache-ttl'))
-    const allowMemoryCache = response.headers.get('cache-control')?.toLowerCase().includes('no-store') !== true || Number.isFinite(serverTtl) && serverTtl > 0
+    const cacheControl = response.headers.get('cache-control')?.toLowerCase() ?? ''
+    // This cache stays in memory, is isolated by user ID, and is cleared on sign-out.
+    // HTTP no-store still prevents browser/proxy persistence; it does not disable this app-session cache.
+    const allowMemoryCache = !cacheControl.includes('no-store') || Number.isFinite(serverTtl) && serverTtl > 0 || cacheControl.includes('private')
     if (allowMemoryCache) responseCache.set(cacheKey, { response: response.clone(), expiresAt: Date.now() + Math.min(Number.isFinite(serverTtl) && serverTtl > 0 ? serverTtl * 1000 : cacheDuration(path), 5 * 60_000), pathname })
     while (responseCache.size > maxCachedResponses) {
       const oldest = responseCache.keys().next().value
