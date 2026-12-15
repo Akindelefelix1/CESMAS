@@ -189,7 +189,7 @@ export async function getApiProfile(): Promise<ApiProfile> {
   return await response.json() as ApiProfile
 }
 
-export async function updateApiProfile(input: Pick<ApiProfile, 'name' | 'loginEmailAlerts'>): Promise<ApiProfile> {
+export async function updateApiProfile(input: Partial<Pick<ApiProfile, 'name' | 'loginEmailAlerts'>>): Promise<ApiProfile> {
   const response = await authenticatedRequest('/auth/profile', { method: 'PATCH', body: JSON.stringify(input) })
   if (!response.ok) throw await responseError(response, 'The connected backend is missing profile updates. Deploy the latest CESMAS-BE before saving these changes.')
   const profile = await response.json() as ApiProfile

@@ -9,7 +9,7 @@ export function ProfileSettingsPage() {
   const navigate = useNavigate()
   const [profile, setProfile] = useState<ApiProfile | null>(null)
   const [name, setName] = useState('')
-  const [loginEmailAlerts, setLoginEmailAlerts] = useState(true)
+  const [loginEmailAlerts, setLoginEmailAlerts] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -65,7 +65,17 @@ export function ProfileSettingsPage() {
 
   const initials = (profile?.name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
 
-  if (!loading && profile?.role === 'Student') return <StudentProfileChangeForm/>
+  if (!loading && profile?.role === 'Student') return <div className="student-profile-settings">
+    <section className="card profile-alerts-card student-login-alert-settings">
+      <div className="profile-section-heading"><span className="profile-section-icon blue"><BellRing size={17}/></span><div><h2>Sign-in email alerts</h2><p>Choose whether CESMAS emails you after each successful sign-in.</p></div></div>
+      {error && <div className="profile-page-alert error" role="alert"><ShieldCheck size={16}/><span>{error}</span><button type="button" onClick={() => void loadProfile()} aria-label="Retry loading sign-in alerts"><RefreshCw size={14}/> Retry</button></div>}
+      {notice && <div className="profile-page-alert success" role="status"><Check size={16}/>{notice}</div>}
+      <label className="profile-alert-setting"><span className="profile-alert-icon"><BellRing size={17}/></span><span className="profile-alert-copy"><b>Email me whenever my account signs in</b><small>{loginEmailAlerts ? 'Alerts are on. You can turn them off here at any time.' : 'Alerts are off. Turn them on only if you want an email after each sign-in.'}</small></span><input type="checkbox" checked={loginEmailAlerts} disabled={loading || saving || !profile} onChange={(event) => setLoginEmailAlerts(event.target.checked)} aria-label="Email me whenever my account signs in"/></label>
+      <div className={`profile-alert-state ${loginEmailAlerts ? 'on' : 'off'}`}><span/><b>{loginEmailAlerts ? 'Email notifications enabled' : 'Email notifications disabled'}</b></div>
+      <div className="student-alert-actions"><span>Changes apply to your next sign-in.</span><button className="button primary" type="button" disabled={loading || saving || !profile} onClick={() => { setError(''); setNotice(''); setSaving(true); void updateApiProfile({ loginEmailAlerts }).then((updated) => { setProfile(updated); setLoginEmailAlerts(updated.loginEmailAlerts); setNotice('Your sign-in email preference has been saved.') }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not save your preference.')).finally(() => setSaving(false)) }}><Save size={14}/>{saving ? 'Saving…' : 'Save preference'}</button></div>
+    </section>
+    <StudentProfileChangeForm/>
+  </div>
 
   return <div className="page profile-settings-page" aria-busy={loading}>
     <div className="profile-settings-topline"><Link className="profile-settings-back" to="/"><ArrowLeft size={15}/> Dashboard</Link><span>ACCOUNT · PROFILE SETTINGS</span></div>
@@ -77,7 +87,7 @@ export function ProfileSettingsPage() {
     {loading ? <section className="profile-page-loading card"><LoaderCircle size={20}/> Loading your account settings…</section> : profile ? <form className="profile-settings-content" onSubmit={submit}>
       <section className="card profile-identity-card">
         <div className="profile-identity-avatar">{initials || <UserRound size={22}/>}</div>
-        <div className="profile-identity-copy"><span>ADMINISTRATOR ACCOUNT</span><h2>{profile.name}</h2><p>{profile.email}</p></div>
+        <div className="profile-identity-copy"><span>{profile.role.toUpperCase()} ACCOUNT</span><h2>{profile.name}</h2><p>{profile.email}</p></div>
         <span className="profile-verified-badge"><ShieldCheck size={14}/> Active account</span>
       </section>
 
@@ -101,7 +111,7 @@ export function ProfileSettingsPage() {
         </section>
       </div>
 
-      <div className="profile-settings-savebar"><span>Changes are saved to your administrator account.</span><div><button className="button secondary" type="button" onClick={() => navigate('/')}>Cancel</button><button className="button primary" type="submit" disabled={saving || !name.trim()}><Save size={14}/>{saving ? 'Saving…' : 'Save changes'}</button></div></div>
+      <div className="profile-settings-savebar"><span>Changes are saved to your account.</span><div><button className="button secondary" type="button" onClick={() => navigate('/')}>Cancel</button><button className="button primary" type="submit" disabled={saving || !name.trim()}><Save size={14}/>{saving ? 'Saving…' : 'Save changes'}</button></div></div>
     </form> : <section className="card profile-settings-empty"><b>Profile details are unavailable.</b><p>Sign in again and retry loading this page.</p><Link className="button primary" to="/institution/login">Institution sign in</Link></section>}
   </div>
 }
