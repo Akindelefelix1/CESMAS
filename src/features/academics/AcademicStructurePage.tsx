@@ -104,7 +104,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     }
     window.addEventListener('storage', refresh)
     return () => { active = false; window.removeEventListener('storage', refresh) }
-  }, [])
+  }, [canManage])
 
   function closeDialog() {
     setKind(null)
