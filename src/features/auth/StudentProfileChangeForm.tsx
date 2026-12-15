@@ -4,10 +4,10 @@ import { Link } from 'react-router-dom'
 import { loadMyProfileChangeRequests, submitMyProfileChangeRequest, type StudentProfileChanges, type StudentProfileChangeRequest, type StudentRecord } from '@/features/students/students-api'
 import '@/features/students/student-profile-changes.css'
 
-const fields: { key: keyof StudentProfileChanges; label: string; type?: string }[] = [
+const fields: { key: keyof StudentProfileChanges; label: string; type?: string; options?: string[] }[] = [
   { key: 'name', label: 'Full name' }, { key: 'email', label: 'Email address', type: 'email' }, { key: 'phone', label: 'Phone number', type: 'tel' },
-  { key: 'dateOfBirth', label: 'Date of birth', type: 'date' }, { key: 'gender', label: 'Gender' }, { key: 'residence', label: 'Residential address' },
-  { key: 'emergencyContactName', label: 'Emergency contact name' }, { key: 'emergencyContactRelationship', label: 'Relationship' }, { key: 'emergencyContactPhone', label: 'Emergency contact phone', type: 'tel' },
+  { key: 'dateOfBirth', label: 'Date of birth', type: 'date' }, { key: 'gender', label: 'Gender', options: ['Female', 'Male', 'Non-binary', 'Another identity', 'Prefer not to say'] }, { key: 'residence', label: 'Residential address' },
+  { key: 'emergencyContactName', label: 'Emergency contact name' }, { key: 'emergencyContactRelationship', label: 'Emergency contact relationship', options: ['Parent or guardian', 'Spouse or partner', 'Sibling', 'Child', 'Other relative', 'Friend', 'Other'] }, { key: 'emergencyContactPhone', label: 'Emergency contact phone', type: 'tel' },
 ]
 
 export function StudentProfileChangeForm() {
@@ -61,7 +61,7 @@ export function StudentProfileChangeForm() {
       <form className="card student-profile-edit-card" onSubmit={(event) => void submit(event)}>
         <div className="profile-section-heading"><span className="profile-section-icon"><UserRound size={17}/></span><div><h2>Request profile updates</h2><p>Student ID {current?.id} · {current?.programme}{current?.level ? ` · ${current.level}` : ''}</p></div></div>
         {pending && <p className="student-profile-pending-note">You have a request awaiting review. Submit another after it has been decided.</p>}
-        <div className="student-profile-fields">{fields.map((field) => <label className="profile-page-field" key={field.key}>{field.label}<input type={field.type ?? 'text'} maxLength={field.key === 'email' ? 254 : 180} value={draft[field.key]?.toString() ?? ''} onChange={(event) => setDraft((value) => ({ ...value, [field.key]: event.target.value }))} disabled={pending} autoComplete={field.key === 'name' ? 'name' : field.key === 'email' ? 'email' : field.key === 'phone' ? 'tel' : undefined}/></label>)}</div>
+        <div className="student-profile-fields">{fields.map((field) => { const value = draft[field.key]?.toString() ?? ''; return <label className="profile-page-field" key={field.key}>{field.label}{field.options ? <select value={value} onChange={(event) => setDraft((draftValue) => ({ ...draftValue, [field.key]: event.target.value }))} disabled={pending}><option value="">Select {field.label.toLowerCase()}</option>{value && !field.options.includes(value) && <option value={value}>{value}</option>}{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select> : <input type={field.type ?? 'text'} maxLength={field.key === 'email' ? 254 : 180} value={value} onChange={(event) => setDraft((draftValue) => ({ ...draftValue, [field.key]: event.target.value }))} disabled={pending} autoComplete={field.key === 'name' ? 'name' : field.key === 'email' ? 'email' : field.key === 'phone' ? 'tel' : undefined}/>}</label> })}</div>
         <label className="profile-page-field">Why are these changes needed?<textarea required minLength={5} maxLength={1000} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} disabled={pending} placeholder="Briefly explain your request"/></label>
         <div className="student-profile-form-actions"><small>Academic programme, level, student ID, grades and account status can only be changed by institution staff. An approved email change also updates your sign-in email.</small><button className="button primary" type="submit" disabled={saving || pending}><Send size={14}/>{saving ? 'Submitting…' : 'Submit for review'}</button></div>
       </form>

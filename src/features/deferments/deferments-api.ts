@@ -9,6 +9,8 @@ export type DefermentsResponse = {
   totalPages: number
   summary: { total: number; pending: number; approved: number }
   student: null | { id: string; name: string; programme: string; level: string | null; status: string; entrySession: string | null; canRequestAdmission: boolean }
+  deferableCourses: { id: string; label: string; academicSession: string; semester: string }[]
+  deferableExaminations: { id: string; label: string; academicSession: string }[]
   currentSession: string
   sessions: string[]
   permissions: { canCreate: boolean; canReview: boolean }
