@@ -7,6 +7,8 @@ import { getApplicantAuth, type ApplicantAccountSession } from './applicant-acco
 import { getPublicAdmissionCycle, loadPublicApplicationPaymentStatus, startAdmissionPayment, submitAdmissionApplication, type AdmissionApplication, type PublicAdmissionCycle, type PublicApplicationPaymentStatus } from './admissions-api'
 import './applicant-access.css'
 
+const entryQualifications = ['WASSCE (WAEC)', 'SSCE (NECO)', 'NABTEB', 'GCE', 'IJMB', 'JUPEB', 'NCE', 'ND', 'HND', "Bachelor's degree", 'Other']
+
 function PublicLayout({ children, eyebrow, institutionName = 'Institution' }: { children: React.ReactNode; eyebrow: string; institutionName?: string }) {
   return <main className="public-access"><header className="public-access-header"><Link className="public-access-brand" to="/applicant/portal"><span><GraduationCap size={19}/></span><b>cephas <small>HIGHERED</small></b></Link><span>{eyebrow}</span></header><div className="public-access-content">{children}</div><footer className="public-access-footer">{institutionName} · Applicant services</footer></main>
 }
@@ -25,6 +27,8 @@ export function PublicApplicationPage() {
   const [studyMode, setStudyMode] = useState<StudyMode | ''>('')
   const [previousSchool, setPreviousSchool] = useState('')
   const [qualification, setQualification] = useState('')
+  const [qualificationDetails, setQualificationDetails] = useState('')
+  const [supportingDocument, setSupportingDocument] = useState<File | null>(null)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [paying, setPaying] = useState(false)
@@ -50,9 +54,10 @@ export function PublicApplicationPage() {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setError('')
     if (!cycle || !accountAuth) { setError('Create and verify your applicant account before submitting.'); return }
-    if (name.trim().length < 3 || phone.trim().length < 7 || !programme || !studyMode || (cycle.requiredFields.includes('previousSchool') && !previousSchool.trim()) || (cycle.requiredFields.includes('qualification') && !qualification.trim())) { setError('Complete all required application details before continuing.'); return }
+    if (name.trim().length < 3 || phone.trim().length < 7 || !programme || !studyMode || (cycle.requiredFields.includes('previousSchool') && !previousSchool.trim()) || (cycle.requiredFields.includes('qualification') && !qualification.trim()) || (qualification === 'Other' && !qualificationDetails.trim()) || (cycle.requiredFields.includes('supportingDocument') && !supportingDocument)) { setError('Complete all required application details before continuing.'); return }
     setSubmitting(true)
-    try { setSubmittedApplication(await submitAdmissionApplication({ slug, name, email, phone, programme, studyMode, previousSchool, qualification })) }
+    const qualificationValue = qualification === 'Other' ? qualificationDetails.trim() : qualification
+    try { setSubmittedApplication(await submitAdmissionApplication({ slug, name, email, phone, programme, studyMode, previousSchool, qualification: qualificationValue, supportingDocument })) }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'We could not submit your application. Please try again.') }
     finally { setSubmitting(false) }
   }
@@ -74,7 +79,8 @@ export function PublicApplicationPage() {
       <div className="public-form-row"><label>Email address<input autoComplete="email" type="email" required value={email} readOnly/></label><label>Phone number<input autoComplete="tel" type="tel" required value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+234 800 000 0000"/></label></div>
       <label>Programme<select required value={programme} onChange={(event) => setProgramme(event.target.value)}><option value="">Choose a programme</option>{cycle.programmeOptions?.map((item) => <option key={item.name} value={item.name}>{item.name}{item.type === 'Professional' && item.durationValue && item.durationUnit ? ` - ${item.durationValue} ${item.durationUnit.toLowerCase()}` : ''}</option>) ?? cycle.programmes.map((item) => <option key={item}>{item}</option>)}</select><small>{programmeGuidance}</small></label>
       <label>Study mode<select required value={studyMode} onChange={(event) => setStudyMode(event.target.value as StudyMode | '')}><option value="">Choose on-site or virtual</option>{cycle.studyModes.map((mode) => <option key={mode} value={mode}>{mode}</option>)}</select></label>
-      <div className="public-form-row"><label>Previous school<span className="public-field-optional">{cycle.requiredFields.includes('previousSchool') ? 'Required' : 'Optional'}</span><input required={cycle.requiredFields.includes('previousSchool')} value={previousSchool} onChange={(event) => setPreviousSchool(event.target.value)} placeholder="School name"/></label><label>Entry qualification<span className="public-field-optional">{cycle.requiredFields.includes('qualification') ? 'Required' : 'Optional'}</span><input required={cycle.requiredFields.includes('qualification')} value={qualification} onChange={(event) => setQualification(event.target.value)} placeholder="e.g. WAEC · 8 credits"/></label></div>
+      <div className="public-form-row"><label>Previous school<span className="public-field-optional">{cycle.requiredFields.includes('previousSchool') ? 'Required' : 'Optional'}</span><input required={cycle.requiredFields.includes('previousSchool')} value={previousSchool} onChange={(event) => setPreviousSchool(event.target.value)} placeholder="School name"/></label><label>Entry qualification<span className="public-field-optional">{cycle.requiredFields.includes('qualification') ? 'Required' : 'Optional'}</span><select required={cycle.requiredFields.includes('qualification')} value={qualification} onChange={(event) => { setQualification(event.target.value); setQualificationDetails('') }}><option value="">Choose a qualification</option>{entryQualifications.map((item) => <option key={item} value={item}>{item}</option>)}</select>{qualification === 'Other' && <input aria-label="Specify your entry qualification" required value={qualificationDetails} onChange={(event) => setQualificationDetails(event.target.value)} placeholder="Specify your qualification"/>}</label></div>
+      {cycle.requiredFields.includes('supportingDocument') && <label className="applicant-document-field">Supporting document<span className="public-field-optional">Required</span><input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required onChange={(event) => { const file = event.target.files?.[0] ?? null; if (file && file.size > 10 * 1024 * 1024) { event.currentTarget.value = ''; setSupportingDocument(null); setError('The supporting document must be 10 MB or smaller.'); return } if (file && !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) { event.currentTarget.value = ''; setSupportingDocument(null); setError('Upload a PDF, JPG, or PNG document.'); return } setError(''); setSupportingDocument(file) }}/><small>PDF, JPG or PNG. Maximum file size: 10 MB.</small>{supportingDocument && <small className="applicant-document-selected">{supportingDocument.name} · {(supportingDocument.size / (1024 * 1024)).toFixed(1)} MB</small>}</label>}
       {error && <div className="public-form-error" role="alert">{error}</div>}
       <button className="button primary public-submit" type="submit" disabled={submitting}>{submitting ? 'Submitting application…' : 'Submit application'} <ArrowRight size={15}/></button>
     </form></>}</section></div></PublicLayout>

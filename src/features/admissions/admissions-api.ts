@@ -14,6 +14,8 @@ export type AdmissionApplication = Applicant & {
   feeStatus: 'Not required' | 'Pending' | 'Paid'
   feeAmount: number
   currency: string
+  supportingDocument?: { fileName: string; size: number } | null
+  supportingDocumentRequired?: boolean
 }
 
 export type AdmissionDashboard = {
@@ -102,11 +104,33 @@ export async function submitAdmissionApplication(input: {
   studyMode: StudyMode
   previousSchool: string
   qualification: string
+  supportingDocument: File | null
 }): Promise<AdmissionApplication> {
-  const { slug, ...body } = input
+  const { slug, supportingDocument, ...body } = input
+  const form = new FormData()
+  for (const [key, value] of Object.entries(body)) form.set(key, String(value))
+  if (supportingDocument) form.set('supportingDocument', supportingDocument)
   return read(await applicantRequest(`/admissions/public/cycles/${encodeURIComponent(slug)}/applications`, {
-    method: 'POST', body: JSON.stringify(body),
+    method: 'POST', body: form,
   }), 'Could not submit your application')
+}
+
+export async function downloadAdmissionDocument(applicationNumber: string): Promise<void> {
+  const response = await authenticatedRequest(`/admissions/applications/${encodeURIComponent(applicationNumber)}/document`)
+  if (!response.ok) {
+    const data = await response.json().catch(() => null) as { message?: string | string[] } | null
+    throw new Error(Array.isArray(data?.message) ? data.message.join(', ') : data?.message ?? `Could not download the document (${response.status}).`)
+  }
+  const blob = await response.blob()
+  const contentDisposition = response.headers.get('Content-Disposition') ?? ''
+  const encodedName = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+  const fileName = encodedName ? decodeURIComponent(encodedName) : 'application-document'
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 export async function startAdmissionPayment(applicationNumber: string, email: string): Promise<{ checkoutUrl: string }> {

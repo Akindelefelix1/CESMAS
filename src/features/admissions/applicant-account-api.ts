@@ -68,7 +68,12 @@ export async function resendApplicantAccountVerification(email: string): Promise
 export async function applicantRequest(path: string, init: RequestInit = {}): Promise<Response> {
   let session = getApplicantAuth()
   if (!session) throw new Error('Sign in to your applicant account to continue.')
-  const send = (token: string) => fetchApi(path, { ...init, headers: { 'Content-Type': 'application/json', ...init.headers, Authorization: `Bearer ${token}` } })
+  const send = (token: string) => {
+    const headers = new Headers(init.headers)
+    if (!(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+    headers.set('Authorization', `Bearer ${token}`)
+    return fetchApi(path, { ...init, headers })
+  }
   let response = await send(session.accessToken)
   if (response.status === 401 && session.refreshToken) {
     const refresh = await fetchApi('/admissions/public/applicants/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: session.refreshToken }) })

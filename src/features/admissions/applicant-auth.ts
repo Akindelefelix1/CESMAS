@@ -2,7 +2,7 @@ import type { Applicant } from '@/mocks/data'
 import { getAcademicStructure } from '@/features/academics/academic-structure'
 
 export type StudyMode = 'On-site' | 'Virtual'
-export type ApplicantField = 'previousSchool' | 'qualification'
+export type ApplicantField = 'previousSchool' | 'qualification' | 'supportingDocument'
 export type ProgrammeType = 'Academic' | 'Professional'
 export type ApplicationProgrammeType = ProgrammeType | 'Mixed'
 export type AdmissionProgrammeOption = { name: string; type: ProgrammeType; durationValue?: number; durationUnit?: 'Weeks' | 'Months' }
