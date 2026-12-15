@@ -51,6 +51,14 @@ export async function loginApplicantAccount(email: string, password: string): Pr
   return session
 }
 
+export async function requestApplicantPasswordReset(email: string): Promise<void> {
+  await read(await fetchApi('/admissions/public/applicants/password/forgot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: normalizeEmailAddress(email) }) }), 'Could not request a password reset')
+}
+
+export async function resetApplicantPassword(email: string, code: string, password: string): Promise<void> {
+  await read(await fetchApi('/admissions/public/applicants/password/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: normalizeEmailAddress(email), code, password }) }), 'Could not reset password')
+}
+
 export async function resendApplicantAccountVerification(email: string): Promise<void> {
   await read(await fetchApi('/admissions/public/applicants/resend-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: normalizeEmailAddress(email) }) }), 'Could not resend verification code')
 }

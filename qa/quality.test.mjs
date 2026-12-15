@@ -19,6 +19,8 @@ const routes = [
   ['/communication', 'Announcements'], ['/reports', 'Reports & analytics'], ['/reports/saved/RPT-017', 'Fee collection summary'], ['/administration', 'Administration'],
   ['/admissions/application/APP-26-01834', 'Mariam Yusuf'],
   ['/ai', 'AI assistants'],
+  ['/student/login', 'Sign in to CESMAS'], ['/student/forgot-password', 'Forgot password?'],
+  ['/institution/forgot-password', 'Forgot password?'],
 ]
 
 let server
@@ -178,6 +180,40 @@ test('institution sign-in only asks for administrator email and password', async
   await waitFor('document.querySelector("h1")?.innerText.trim() === "Welcome back"', 'institution sign-in page')
   assert.equal(await evaluate('Array.from(document.querySelectorAll("form label")).some((label) => /workspace url|institution slug/i.test(label.innerText))'), false)
   assert.equal(await evaluate('document.querySelectorAll("form input[type=email], form input[type=password]").length'), 2)
+})
+
+test('password recovery pages match each account type and expose reset controls', async () => {
+  await visit('/student/forgot-password')
+  assert.equal(await evaluate('document.querySelector("form input[type=email]") !== null'), true)
+  assert.equal(await evaluate('document.body.innerText.includes("STUDENT ACCESS")'), true)
+  await visit('/institution/forgot-password')
+  assert.equal(await evaluate('document.querySelector("form input[type=email]") !== null'), true)
+  assert.equal(await evaluate('document.body.innerText.includes("INSTITUTION PORTAL")'), true)
+  await visit('/student/login')
+  assert.equal(await evaluate('document.querySelector("a[href=\\"/student/forgot-password\\"]")?.innerText.includes("Reset it")'), true)
+  await visit('/institution/login')
+  assert.equal(await evaluate('document.querySelector("a[href=\\"/institution/forgot-password\\"]")?.innerText'), 'Forgot password?')
+})
+
+test('applicant registration confirms passwords and previews each password field', async () => {
+  await visit('/applicant/register')
+  assert.equal(await evaluate('document.querySelectorAll("input[autocomplete=new-password]").length'), 2)
+  assert.equal(await evaluate('document.body.innerText.includes("Confirm password")'), true)
+  await evaluate(`(() => {
+    const first = document.querySelectorAll('input[autocomplete="new-password"]')[0]
+    const second = document.querySelectorAll('input[autocomplete="new-password"]')[1]
+    for (const [input, value] of [[first, 'first-password'], [second, 'different-password']]) {
+      const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')?.set
+      setter?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+  })()`)
+  await clickButton('Create account')
+  assert.equal(await evaluate('document.querySelector("[role=alert]")?.innerText'), 'Passwords do not match.')
+  await evaluate('document.querySelector("button[aria-label=\\"Show password\\"]")?.click()')
+  assert.equal(await evaluate('document.querySelectorAll("input[autocomplete=new-password]")[0]?.type'), 'text')
+  await evaluate('document.querySelector("button[aria-label=\\"Show confirm password\\"]")?.click()')
+  assert.equal(await evaluate('document.querySelectorAll("input[autocomplete=new-password]")[1]?.type'), 'text')
 })
 
 test('profile settings opens as a full page rather than a dialog', async () => {

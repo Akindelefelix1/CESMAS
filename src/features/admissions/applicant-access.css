@@ -22,7 +22,7 @@
 .public-form-card,.applicant-login-card,.public-message-card{width:100%;padding:24px;border:1px solid #e6eaf2;border-radius:12px;background:#fff;box-shadow:0 12px 35px #2436570d}
 .public-form-heading{display:flex;align-items:center;gap:11px;margin-bottom:18px}
 .public-form-icon{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:9px;background:#edf2ff;color:#4968cf}
-.public-form-heading h2{margin:0;color:#202a3d;font:700 13px Manrope,sans-serif}
+.public-form-heading h1,.public-form-heading h2{margin:0;color:#202a3d;font:700 13px Manrope,sans-serif}
 .public-form-heading p{margin:4px 0 0;color:#7b869b;font-size:9px}
 .public-form-card form,.applicant-login-card form{display:grid;gap:12px}
 .public-form-card label,.applicant-login-card label{display:flex;flex-direction:column;gap:6px;color:#4d586e;font-size:9px;font-weight:600;min-width:0}

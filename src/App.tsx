@@ -44,6 +44,7 @@ const ApplicantRegisterPage = lazy(() => import('./features/admissions/Applicant
 const ApplicantPortalPage = lazy(() => import('./features/admissions/ApplicantAccountPages').then((module) => ({ default: module.ApplicantPortalPage })));
 const InstitutionOnboardingPage = lazy(() => import('./features/auth/InstitutionOnboardingPage').then((module) => ({ default: module.InstitutionOnboardingPage })));
 const InstitutionLoginPage = lazy(() => import('./features/auth/InstitutionLoginPage').then((module) => ({ default: module.InstitutionLoginPage })));
+const PasswordResetPage = lazy(() => import('./features/auth/PasswordResetPage').then((module) => ({ default: module.PasswordResetPage })));
 const InstitutionInvitationAcceptPage = lazy(() => import('./features/auth/InstitutionInvitationAcceptPage'));
 const LoginAlertUnsubscribePage = lazy(() => import('./features/auth/LoginAlertUnsubscribePage').then((module) => ({ default: module.LoginAlertUnsubscribePage })));
 const FinancePage = lazy(() => import('./features/finance/FinancePage'));
@@ -107,10 +108,12 @@ function App(){
   if(location.pathname.startsWith('/apply/'))return <Suspense fallback={<LoadingState label="Loading application form..."/>}><Routes><Route path="/apply/:slug" element={<PublicApplicationPage/>}/></Routes></Suspense>;
   if(location.pathname==='/applicant/login')return <Suspense fallback={<LoadingState label="Loading applicant sign in..."/>}><ApplicantLoginPage/></Suspense>;
   if(location.pathname==='/student/login')return <Suspense fallback={<LoadingState label="Loading student sign in..."/>}><StudentLoginPage/></Suspense>;
+  if(location.pathname==='/student/forgot-password')return <Suspense fallback={<LoadingState label="Loading password reset..."/>}><PasswordResetPage audience="applicant"/></Suspense>;
   if(location.pathname==='/applicant/register')return <Suspense fallback={<LoadingState label="Loading applicant registration..."/>}><ApplicantRegisterPage/></Suspense>;
   if(location.pathname==='/applicant/portal'||location.pathname==='/my-application')return <Suspense fallback={<LoadingState label="Loading your applications..."/>}><ApplicantPortalPage/></Suspense>;
   if(location.pathname==='/institution/onboarding')return <Suspense fallback={<LoadingState label="Loading institution onboarding..."/>}><InstitutionOnboardingPage/></Suspense>;
   if(location.pathname==='/institution/login')return <Suspense fallback={<LoadingState label="Loading institution sign in..."/>}><InstitutionLoginPage onLogin={onInstitutionLogin}/></Suspense>;
+  if(location.pathname==='/institution/forgot-password')return <Suspense fallback={<LoadingState label="Loading password reset..."/>}><PasswordResetPage audience="institution"/></Suspense>;
   if(location.pathname==='/institution/invitation/accept')return <Suspense fallback={<LoadingState label="Loading institution invitation..."/>}><InstitutionInvitationAcceptPage/></Suspense>;
   if(location.pathname==='/institution/login-alerts/unsubscribe')return <Suspense fallback={<LoadingState label="Loading notification settings..."/>}><LoginAlertUnsubscribePage/></Suspense>;
   if(!apiAuth)return <Navigate to="/institution/login" replace state={{from:location.pathname}}/>;

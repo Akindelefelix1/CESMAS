@@ -41,6 +41,7 @@ npm test
 - React, TypeScript, Vite, Tailwind CSS, React Router and TanStack Query providers.
 - Responsive institution workspace with role-based navigation, profile settings, notifications and theme toggle.
 - Institution onboarding, sign-in, remember-me sessions, invitation acceptance and login alert preferences wired to the API.
+- Password reset for institution accounts and applicant/student sign-in, using emailed one-time codes.
 - Institution role permissions, member management, academic structure, teaching staff, fixed lecture schedules and student deferment requests wired to the API.
 - Admission link management, public application submission, applicant directory, application status decisions and application detail wired to the API.
 - Institutional dashboard, student, finance and remaining module workspaces still use local demonstration data unless stated above.

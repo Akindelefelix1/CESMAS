@@ -184,6 +184,17 @@ export async function signIn(email: string, password: string, rememberMe = false
   saveApiAuth(auth, rememberMe)
   return auth
 }
+
+export async function requestInstitutionPasswordReset(email: string): Promise<void> {
+  const response = await fetchApi('/auth/password/forgot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })
+  if (!response.ok) throw await responseError(response)
+}
+
+export async function resetInstitutionPassword(email: string, code: string, password: string): Promise<void> {
+  const response = await fetchApi('/auth/password/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code, password }) })
+  if (!response.ok) throw await responseError(response)
+}
+
 export async function signOut(): Promise<void> {
   const auth = getApiAuth()
   if (auth) await fetchApi('/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${auth.accessToken}` } }).catch(() => undefined)
