@@ -1,5 +1,5 @@
 export type ApiUser = { id: string; email: string; name: string; role: string }
-export type AuthResponse = { accessToken: string; refreshToken: string; institutionId?: string; user: ApiUser }
+export type AuthResponse = { accessToken: string; refreshToken: string; sessionExpiresAt?: string; institutionId?: string; user: ApiUser }
 export type ApiProfile = { id: string; email: string; name: string; role: string; institutionName: string; loginEmailAlerts: boolean }
 type ApiError = { message?: string | string[] }
 
@@ -11,6 +11,17 @@ const responseCache = new Map<string, { response: Response; expiresAt: number; p
 const maxCachedResponses = 160
 let activeMutations = 0
 let responseCacheEpoch = 0
+
+export function sessionExpiryFromRefreshToken(token: string): string {
+  try {
+    const part = token.split('.')[1]
+    if (!part) throw new Error('Missing token claims')
+    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='))) as { iat?: number; exp?: number; sessionExpiresAt?: number }
+    const issuedSessionExpiry = typeof claims.sessionExpiresAt === 'number' ? claims.sessionExpiresAt : typeof claims.iat === 'number' ? (claims.iat + 24 * 60 * 60) * 1000 : Date.now() + 24 * 60 * 60_000
+    const tokenExpiry = typeof claims.exp === 'number' ? claims.exp * 1000 : issuedSessionExpiry
+    return new Date(Math.min(issuedSessionExpiry, tokenExpiry)).toISOString()
+  } catch { return new Date(Date.now() + 24 * 60 * 60_000).toISOString() }
+}
 
 function setMutationProgress(delta: 1 | -1) {
   activeMutations = Math.max(0, activeMutations + delta)
@@ -69,18 +80,29 @@ export async function fetchApi(path: string, init?: RequestInit): Promise<Respon
 export function getApiAuth(): AuthResponse | null {
   try {
     const raw = sessionStorage.getItem(sessionStorageKey) ?? localStorage.getItem(storageKey)
-    return raw ? JSON.parse(raw) as AuthResponse : null
+    if (!raw) return null
+    const auth = JSON.parse(raw) as AuthResponse
+    if (!auth.sessionExpiresAt) {
+      auth.sessionExpiresAt = sessionExpiryFromRefreshToken(auth.refreshToken)
+      if (Date.parse(auth.sessionExpiresAt) <= Date.now()) { clearApiAuth(); return null }
+      localStorage.setItem(storageKey, JSON.stringify(auth))
+      sessionStorage.removeItem(sessionStorageKey)
+    } else if (!Number.isFinite(Date.parse(auth.sessionExpiresAt)) || Date.parse(auth.sessionExpiresAt) <= Date.now()) {
+      clearApiAuth()
+      return null
+    }
+    return auth
   } catch { return null }
 }
-export function saveApiAuth(auth: AuthResponse, rememberMe?: boolean): void {
+export function saveApiAuth(auth: AuthResponse): void {
   const previousUserId = getApiAuth()?.user.id
-  const persist = rememberMe ?? localStorage.getItem(storageKey) !== null
+  const sessionExpiresAt = auth.sessionExpiresAt && Date.parse(auth.sessionExpiresAt) > Date.now() ? auth.sessionExpiresAt : sessionExpiryFromRefreshToken(auth.refreshToken)
+  const session = { ...auth, sessionExpiresAt }
   localStorage.removeItem(storageKey)
   sessionStorage.removeItem(sessionStorageKey)
-  if (persist) localStorage.setItem(storageKey, JSON.stringify(auth))
-  else sessionStorage.setItem(sessionStorageKey, JSON.stringify(auth))
-  if (auth.institutionId) localStorage.setItem(lastInstitutionKey, auth.institutionId)
-  if (previousUserId && previousUserId !== auth.user.id) { responseCacheEpoch += 1; responseCache.clear() }
+  localStorage.setItem(storageKey, JSON.stringify(session))
+  if (session.institutionId) localStorage.setItem(lastInstitutionKey, session.institutionId)
+  if (previousUserId && previousUserId !== session.user.id) { responseCacheEpoch += 1; responseCache.clear() }
   window.dispatchEvent(new Event('cesmas-auth-change'))
 }
 export function clearApiAuth(): void {
@@ -183,11 +205,11 @@ export async function unsubscribeLoginAlerts(token: string): Promise<void> {
   if (!response.ok) throw await responseError(response)
 }
 
-export async function signIn(email: string, password: string, rememberMe = false): Promise<AuthResponse> {
+export async function signIn(email: string, password: string): Promise<AuthResponse> {
   const response = await fetchApi('/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, rememberMe }),
+    body: JSON.stringify({ email, password }),
   })
   const result = await response.json().catch(() => null) as (AuthResponse & { message?: string | string[] }) | null
   if (!response.ok) {
@@ -196,7 +218,7 @@ export async function signIn(email: string, password: string, rememberMe = false
   }
   if (!result?.accessToken || !result.refreshToken || !result.user) throw new Error('The server response did not include a valid administrator session.')
   const auth = result as AuthResponse
-  saveApiAuth(auth, rememberMe)
+  saveApiAuth(auth)
   return auth
 }
 

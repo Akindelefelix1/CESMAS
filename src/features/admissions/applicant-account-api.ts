@@ -1,10 +1,11 @@
-import { fetchApi, saveApiAuth, type AuthResponse } from '@/features/auth/api-auth'
+import { fetchApi, saveApiAuth, sessionExpiryFromRefreshToken, type AuthResponse } from '@/features/auth/api-auth'
 import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
 import type { AdmissionApplication } from './admissions-api'
 
 export type ApplicantAccountSession = {
   accessToken: string
   refreshToken: string
+  sessionExpiresAt?: string
   user: { id: string; email: string; name: string; role: 'Applicant' }
 }
 
@@ -16,12 +17,23 @@ let acceptedStudentActivation: { institutionId: string | null; promise: Promise<
 export function getApplicantAuth(): ApplicantAccountSession | null {
   try {
     const raw = localStorage.getItem(applicantSessionKey)
-    return raw ? JSON.parse(raw) as ApplicantAccountSession : null
+    if (!raw) return null
+    const session = JSON.parse(raw) as ApplicantAccountSession
+    if (!session.sessionExpiresAt) {
+      session.sessionExpiresAt = sessionExpiryFromRefreshToken(session.refreshToken)
+      if (Date.parse(session.sessionExpiresAt) <= Date.now()) { clearApplicantAuth(); return null }
+      localStorage.setItem(applicantSessionKey, JSON.stringify(session))
+    } else if (!Number.isFinite(Date.parse(session.sessionExpiresAt)) || Date.parse(session.sessionExpiresAt) <= Date.now()) {
+      clearApplicantAuth()
+      return null
+    }
+    return session
   } catch { return null }
 }
 
 export function saveApplicantAuth(session: ApplicantAccountSession): void {
-  localStorage.setItem(applicantSessionKey, JSON.stringify(session))
+  const sessionExpiresAt = session.sessionExpiresAt && Date.parse(session.sessionExpiresAt) > Date.now() ? session.sessionExpiresAt : sessionExpiryFromRefreshToken(session.refreshToken)
+  localStorage.setItem(applicantSessionKey, JSON.stringify({ ...session, sessionExpiresAt }))
   window.dispatchEvent(new Event('cesmas-applicant-auth-change'))
 }
 

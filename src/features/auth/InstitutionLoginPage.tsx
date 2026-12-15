@@ -9,7 +9,6 @@ export function InstitutionLoginPage({ onLogin }: { onLogin: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberMe, setRememberMe] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -25,7 +24,7 @@ export function InstitutionLoginPage({ onLogin }: { onLogin: () => void }) {
     if (password.length > 1024) { setError('Password must be no longer than 1024 characters.'); return }
     setBusy(true)
     try {
-      await signIn(cleanEmail, password, rememberMe)
+      await signIn(cleanEmail, password)
       onLogin()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to sign in. Please try again.')
@@ -50,7 +49,7 @@ export function InstitutionLoginPage({ onLogin }: { onLogin: () => void }) {
             <label>Email address<span className="public-input-wrap"><Mail size={15}/><input name="email" autoComplete="username" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="admin@institution.edu"/></span></label>
             <label>Password<span className="public-input-wrap"><LockKeyhole size={15}/><input name="password" autoComplete="current-password" type={showPassword ? 'text' : 'password'} required minLength={8} maxLength={1024} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters"/><button className="public-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? <EyeOff size={15}/> : <Eye size={15}/>}</button></span></label>
             <Link className="institution-forgot-password" to="/institution/forgot-password">Forgot password?</Link>
-            <label className="institution-remember-me"><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)}/> Keep me signed in on this device</label>
+            <p className="institution-session-note">You’ll stay signed in on this device for up to 24 hours.</p>
             {error && <div className="public-form-error" role="alert">{error}</div>}
             <button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15}/></button>
           </form>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, Download, Eye, EyeOff, FileText, GraduationCap, LogOut, RefreshCw, Upload, X } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { activateAcceptedStudentAccount, getApplicantAuth, loadApplicantApplications, loginApplicantAccount, registerApplicantAccount, resendApplicantAccountVerification, signOutApplicant, verifyApplicantAccount } from './applicant-account-api'
+import { activateAcceptedStudentAccount, clearApplicantAuth, getApplicantAuth, loadApplicantApplications, loginApplicantAccount, registerApplicantAccount, resendApplicantAccountVerification, signOutApplicant, verifyApplicantAccount } from './applicant-account-api'
 import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
 import { PasswordMatchFeedback } from '@/shared/PasswordMatchFeedback'
 import { clearApiAuth, getApiAuth, signIn } from '@/features/auth/api-auth'
@@ -57,7 +57,7 @@ export function ApplicantLoginPage() {
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not sign in.') }
     finally { setBusy(false) }
   }
-  return <ApplicantLayout><section className="applicant-login-card" aria-busy={busy}><span className="public-form-icon"><GraduationCap size={18}/></span><span className="public-eyebrow">APPLICANT ACCOUNT</span><h1>Sign in to track progress</h1><p>Use your verified email address and password to view your applications.</p><form onSubmit={submit} noValidate><label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label><label>Password<span className="public-input-wrap"><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/><button className="public-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={15}/> : <Eye size={15}/>}</button></span></label>{error && <div className="public-form-error" role="alert">{error}</div>}<button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15}/></button></form><p className="applicant-account-switch">Forgot your password? <Link to="/applicant/forgot-password">Reset it</Link></p><p className="applicant-account-switch">New applicant? <Link to="/applicant/register">Create an account</Link></p></section></ApplicantLayout>
+  return <ApplicantLayout><section className="applicant-login-card" aria-busy={busy}><span className="public-form-icon"><GraduationCap size={18}/></span><span className="public-eyebrow">APPLICANT ACCOUNT</span><h1>Sign in to track progress</h1><p>Use your verified email address and password to view your applications.</p><form onSubmit={submit} noValidate><label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"/></label><label>Password<span className="public-input-wrap"><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password"/><button className="public-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={15}/> : <Eye size={15}/>}</button></span></label>{error && <div className="public-form-error" role="alert">{error}</div>}<button className="button primary public-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15}/></button></form><p className="applicant-account-switch">Forgot your password? <Link to="/applicant/forgot-password">Reset it</Link></p><p className="applicant-account-switch">New applicant? <Link to="/applicant/register">Create an account</Link></p><p className="public-form-footnote">You’ll stay signed in for up to 24 hours.</p></section></ApplicantLayout>
 }
 
 export function StudentLoginPage() {
@@ -113,7 +113,7 @@ export function StudentLoginPage() {
     </form>
     <p className="applicant-account-switch">Forgot your password? <Link to="/student/forgot-password">Reset it</Link></p>
     <p className="applicant-account-switch">Applicant tracking? <Link to="/applicant/login">Sign in to your applicant account</Link></p>
-    <p className="public-form-footnote">When your admission is accepted, use your verified applicant account here to activate student portal access.</p>
+    <p className="public-form-footnote">You’ll stay signed in for up to 24 hours. When your admission is accepted, use your verified applicant account here to activate student portal access.</p>
   </section></ApplicantLayout>
 }
 
@@ -235,6 +235,13 @@ export function ApplicantPortalPage() {
     }, 20_000)
     return () => window.clearInterval(interval)
   }, [refresh, signedIn])
+
+  useEffect(() => {
+    const session = signedIn ? getApplicantAuth() : null
+    if (!session?.sessionExpiresAt) return
+    const timeout = window.setTimeout(() => { clearApplicantAuth(); setSignedIn(false); setApplications([]); navigate('/applicant/login', { replace: true }) }, Math.max(0, Date.parse(session.sessionExpiresAt) - Date.now()))
+    return () => window.clearTimeout(timeout)
+  }, [signedIn, navigate])
 
   useEffect(() => {
     const syncSession = () => setSignedIn(Boolean(getApplicantAuth()))
