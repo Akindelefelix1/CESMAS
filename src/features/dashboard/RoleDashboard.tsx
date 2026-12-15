@@ -158,8 +158,8 @@ function PortalDashboard({ role, actorName, onNavigate }: { role: 'Student' | 'P
   }, [student])
   const sponsor = role === 'Parent / Sponsor'
   const metrics: MetricData[] = student ? [
-    { label: 'Registered courses', value: studentSummary ? String(studentSummary.summary.registrationCount) : '—', note: studentSummary?.currentSession ?? 'Current academic session', tone: 'blue', icon: <BookOpen size={16}/> },
-    { label: 'Registered credits', value: studentSummary ? String(studentSummary.summary.totalCredits) : '—', note: 'Current semester', tone: 'green', icon: <Check size={16}/> },
+    { label: 'Registered courses', value: studentSummary ? String(studentSummary.registrations.length) : '—', note: studentSummary ? studentSummary.currentSession + ' · First semester' : 'Current academic session', tone: 'blue', icon: <BookOpen size={16}/> },
+    { label: 'Registered credits', value: studentSummary ? String(studentSummary.summary.totalCredits) : '—', note: 'First semester', tone: 'green', icon: <Check size={16}/> },
     { label: 'Student record', value: studentSummary?.student?.status ?? (studentSummaryError ? 'Unavailable' : 'Loading'), note: studentSummary?.student ? studentSummary.student.programme + (studentSummary.student.level ? ' · ' + studentSummary.student.level : '') : studentSummaryError || 'Loading your institution record', tone: 'purple', icon: <GraduationCap size={16}/> },
     { label: 'Available courses', value: studentSummary ? String(studentSummary.offerings.length) : '—', note: 'Open for registration', tone: 'purple', icon: <GraduationCap size={16}/> },
   ] : sponsor ? [

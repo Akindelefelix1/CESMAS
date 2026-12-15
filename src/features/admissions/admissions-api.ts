@@ -52,6 +52,11 @@ export async function loadAdmissionApplications(query: { page: number; pageSize:
   return read(await authenticatedRequest(`/admissions/applications?${params}`), 'Could not load admission applications')
 }
 
+export async function loadStudentApplications(): Promise<AdmissionApplication[]> {
+  const result = await read<{ applications: AdmissionApplication[] }>(await authenticatedRequest('/admissions/my-application'), 'Could not load your admission status')
+  return result.applications
+}
+
 export async function loadAdmissionSummary(session: string): Promise<AdmissionSummary> {
   const params = new URLSearchParams({ session })
   return read(await authenticatedRequest(`/admissions/summary?${params}`), 'Could not load admission summary')

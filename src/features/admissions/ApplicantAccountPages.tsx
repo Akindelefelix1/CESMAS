@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { activateAcceptedStudentAccount, getApplicantAuth, loadApplicantApplications, loginApplicantAccount, registerApplicantAccount, resendApplicantAccountVerification, signOutApplicant, verifyApplicantAccount } from './applicant-account-api'
 import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
 import { clearApiAuth, getApiAuth, signIn } from '@/features/auth/api-auth'
-import { startAdmissionPayment, type AdmissionApplication } from './admissions-api'
+import { loadStudentApplications, startAdmissionPayment, type AdmissionApplication } from './admissions-api'
 import './applicant-access.css'
 
 function ApplicantLayout({ children, eyebrow = 'APPLICANT PORTAL' }: { children: React.ReactNode; eyebrow?: string }) {
@@ -118,6 +118,26 @@ export function StudentLoginPage() {
 export function ApplicantRegisterPage() {
   const navigate = useNavigate()
   return <ApplicantLayout><ApplicantAccountSetup onAuthenticated={() => navigate('/applicant/portal', { replace: true })}/></ApplicantLayout>
+}
+
+export function StudentApplicationPage() {
+  const [applications, setApplications] = useState<AdmissionApplication[]>([])
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let active = true
+    void loadStudentApplications().then((loaded) => { if (active) setApplications(loaded) }).catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load your admission status.') }).finally(() => { if (active) setBusy(false) })
+    return () => { active = false }
+  }, [])
+  const user = getApiAuth()?.user
+  return <ApplicantLayout eyebrow="STUDENT PORTAL"><section className="applicant-portal-card" aria-busy={busy}>
+    <header className="applicant-portal-heading"><div><span className="public-eyebrow">ADMISSION HISTORY</span><h1>Your application</h1><p>{user?.name} · {user?.email}</p></div><Link className="button secondary small" to="/">Student dashboard <ArrowRight size={14}/></Link></header>
+    {error && <div className="public-form-error" role="alert">{error}</div>}
+    {busy ? <p className="applicant-portal-empty" role="status">Loading your admission status…</p> : applications.length ? <div className="applicant-application-list">{applications.map((application) => <article className="applicant-application-row" key={application.id}>
+      <div><b>{application.cycleTitle}</b><span>{application.programme} · {application.academicSession}</span><small>Reference {application.id} · Submitted {application.submitted}</small></div>
+      <div><strong className={'badge ' + (application.status === 'Accepted' ? 'success' : application.status === 'Under review' || application.status === 'Payment required' ? 'pending' : 'neutral')}>{application.status}</strong><small>{application.feeStatus === 'Paid' ? 'Fee paid' : application.feeStatus === 'Pending' ? 'Fee due: ' + application.currency + ' ' + application.feeAmount.toLocaleString('en-NG') : 'No application fee'}</small></div>
+    </article>)}</div> : <div className="applicant-portal-empty">No application history is linked to this student account.</div>}
+  </section></ApplicantLayout>
 }
 
 export function ApplicantPortalPage() {

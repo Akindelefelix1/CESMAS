@@ -1,11 +1,12 @@
 export type ApiUser = { id: string; email: string; name: string; role: string }
-export type AuthResponse = { accessToken: string; refreshToken: string; user: ApiUser }
+export type AuthResponse = { accessToken: string; refreshToken: string; institutionId?: string; user: ApiUser }
 export type ApiProfile = { id: string; email: string; name: string; role: string; institutionName: string; loginEmailAlerts: boolean }
 type ApiError = { message?: string | string[] }
 
 export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? (import.meta.env.DEV ? '/api/v1' : 'http://localhost:3000/api/v1')
 const storageKey = 'cesmas.auth.v1'
 const sessionStorageKey = 'cesmas.auth.session.v1'
+const lastInstitutionKey = 'cesmas.last-institution-id.v1'
 const responseCache = new Map<string, { response: Response; expiresAt: number; pathname: string }>()
 const maxCachedResponses = 160
 let activeMutations = 0
@@ -72,6 +73,7 @@ export function saveApiAuth(auth: AuthResponse, rememberMe?: boolean): void {
   sessionStorage.removeItem(sessionStorageKey)
   if (persist) localStorage.setItem(storageKey, JSON.stringify(auth))
   else sessionStorage.setItem(sessionStorageKey, JSON.stringify(auth))
+  if (auth.institutionId) localStorage.setItem(lastInstitutionKey, auth.institutionId)
   if (previousUserId && previousUserId !== auth.user.id) responseCache.clear()
   window.dispatchEvent(new Event('cesmas-auth-change'))
 }
@@ -185,13 +187,17 @@ export async function signIn(email: string, password: string, rememberMe = false
   return auth
 }
 
-export async function requestInstitutionPasswordReset(email: string): Promise<void> {
-  const response = await fetchApi('/auth/password/forgot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })
+export function getLastInstitutionId(): string | undefined {
+  try { return getApiAuth()?.institutionId ?? localStorage.getItem(lastInstitutionKey) ?? undefined } catch { return undefined }
+}
+
+export async function requestInstitutionPasswordReset(email: string, institutionId?: string): Promise<void> {
+  const response = await fetchApi('/auth/password/forgot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, ...(institutionId ? { institutionId } : {}) }) })
   if (!response.ok) throw await responseError(response)
 }
 
-export async function resetInstitutionPassword(email: string, code: string, password: string): Promise<void> {
-  const response = await fetchApi('/auth/password/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code, password }) })
+export async function resetInstitutionPassword(email: string, code: string, password: string, institutionId?: string): Promise<void> {
+  const response = await fetchApi('/auth/password/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code, password, ...(institutionId ? { institutionId } : {}) }) })
   if (!response.ok) throw await responseError(response)
 }
 

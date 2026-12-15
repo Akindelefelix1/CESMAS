@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ArrowRight, Building2, Eye, EyeOff, GraduationCap } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
-import { requestInstitutionPasswordReset, resetInstitutionPassword } from './api-auth'
+import { getLastInstitutionId, requestInstitutionPasswordReset, resetInstitutionPassword } from './api-auth'
 import { requestApplicantPasswordReset, resetApplicantPassword } from '../admissions/applicant-account-api'
 import '../admissions/applicant-access.css'
 import './institution-onboarding.css'
@@ -21,6 +21,7 @@ export function PasswordResetPage({ audience }: { audience: Audience }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [institutionId] = useState(getLastInstitutionId)
   const institutionalAccount = audience !== 'applicant'
   const student = audience === 'student'
   const loginPath = audience === 'institution' ? '/institution/login' : student ? '/student/login' : '/applicant/login'
@@ -29,7 +30,7 @@ export function PasswordResetPage({ audience }: { audience: Audience }) {
   const submitEmail = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setBusy(true); setError(''); setNotice('')
     try {
-      if (institutionalAccount) await requestInstitutionPasswordReset(email)
+      if (institutionalAccount) await requestInstitutionPasswordReset(email, institutionId)
       else await requestApplicantPasswordReset(email)
       setEmail(normalizeEmailAddress(email)); setCodeSent(true)
       setNotice('If an account matches that email, a reset code has been sent. Check your inbox and spam folder.')
@@ -42,7 +43,7 @@ export function PasswordResetPage({ audience }: { audience: Audience }) {
     if (password !== confirmPassword) { setError('Passwords do not match.'); return }
     setBusy(true)
     try {
-      if (institutionalAccount) await resetInstitutionPassword(email, code.trim(), password)
+      if (institutionalAccount) await resetInstitutionPassword(email, code.trim(), password, institutionId)
       else await resetApplicantPassword(email, code.trim(), password)
       setComplete(true)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not reset your password.') }
@@ -52,7 +53,7 @@ export function PasswordResetPage({ audience }: { audience: Audience }) {
   const resendCode = async () => {
     setBusy(true); setError(''); setNotice('')
     try {
-      if (institutionalAccount) await requestInstitutionPasswordReset(email)
+      if (institutionalAccount) await requestInstitutionPasswordReset(email, institutionId)
       else await requestApplicantPasswordReset(email)
       setCode('')
       setNotice('If an account matches that email, a reset code has been sent. Check your inbox and spam folder.')

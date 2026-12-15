@@ -41,11 +41,11 @@ npm test
 - React, TypeScript, Vite, Tailwind CSS, React Router and TanStack Query providers.
 - Responsive institution workspace with role-based navigation, profile settings, notifications and theme toggle.
 - Institution onboarding, sign-in, remember-me sessions, invitation acceptance and login alert preferences wired to the API.
-- Password reset for institution accounts and applicant/student sign-in, using emailed one-time codes.
+- Password reset for institution, student, and applicant tracking accounts, using emailed one-time codes.
 - Accepted applicants are automatically signed in to the student dashboard from their verified applicant session; pending applicants remain in the application tracker.
 - Institution role permissions, member management, academic structure, teaching staff, fixed lecture schedules and student deferment requests wired to the API.
 - Admission link management, public application submission, applicant directory, application status decisions and application detail wired to the API.
-- Institutional dashboard, finance and remaining module workspaces still use local demonstration data unless stated above. Student portal registration and identity summary are loaded from the authenticated API.
+- Institutional dashboard, finance and remaining module workspaces still use local demonstration data unless stated above. Student portal registration, identity summary and admission history are loaded from the authenticated API.
 
 Accepted applications provision a Student-role account for the applicant's institution. Applicants can activate it from /student/login with their verified applicant session; existing accepted applicants are provisioned on first activation. Student access uses the institution account login and reset flow, and the role policy scopes student services to the signed-in student's institution and records.
 
