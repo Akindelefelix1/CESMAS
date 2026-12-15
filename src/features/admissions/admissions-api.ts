@@ -1,7 +1,7 @@
 import { authenticatedRequest, fetchApi } from '@/features/auth/api-auth'
 import { applicantRequest } from './applicant-account-api'
 import type { Applicant } from '@/mocks/data'
-import type { AdmissionProgrammeOption, ApplicationCycle, ProgrammeType, StudyMode } from './applicant-auth'
+import type { AdmissionProgrammeOption, ApplicantField, ApplicationCycle, ProgrammeType, StudyMode } from './applicant-auth'
 
 export type AdmissionApplication = Applicant & {
   email: string
@@ -16,6 +16,7 @@ export type AdmissionApplication = Applicant & {
   currency: string
   supportingDocument?: { fileName: string; size: number } | null
   supportingDocumentRequired?: boolean
+  requiredFields?: ApplicantField[]
 }
 
 export type AdmissionDashboard = {
@@ -113,6 +114,25 @@ export async function submitAdmissionApplication(input: {
   return read(await applicantRequest(`/admissions/public/cycles/${encodeURIComponent(slug)}/applications`, {
     method: 'POST', body: form,
   }), 'Could not submit your application')
+}
+
+export async function uploadRequestedAdmissionDocument(applicationNumber: string, file: File): Promise<AdmissionApplication> {
+  const form = new FormData()
+  form.set('supportingDocument', file)
+  return read(await applicantRequest(`/admissions/public/applicants/applications/${encodeURIComponent(applicationNumber)}/document`, {
+    method: 'POST', body: form,
+  }), 'Could not upload the requested document')
+}
+
+export async function loadApplicantAdmissionDocument(applicationNumber: string): Promise<{ blob: Blob; fileName: string; contentType: string }> {
+  const response = await applicantRequest(`/admissions/public/applicants/applications/${encodeURIComponent(applicationNumber)}/document`)
+  if (!response.ok) {
+    const data = await response.json().catch(() => null) as ApiError | null
+    throw new Error(Array.isArray(data?.message) ? data.message.join(', ') : data?.message ?? `Could not open the document (${response.status}).`)
+  }
+  const contentDisposition = response.headers.get('Content-Disposition') ?? ''
+  const encodedName = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+  return { blob: await response.blob(), fileName: encodedName ? decodeURIComponent(encodedName) : 'application-document', contentType: response.headers.get('Content-Type')?.split(';')[0] ?? 'application/octet-stream' }
 }
 
 export async function downloadAdmissionDocument(applicationNumber: string): Promise<void> {

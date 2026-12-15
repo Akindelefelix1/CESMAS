@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { ArrowRight, Eye, EyeOff, GraduationCap, LogOut, RefreshCw } from 'lucide-react'
+import { ArrowRight, Download, Eye, EyeOff, FileText, GraduationCap, LogOut, RefreshCw, Upload, X } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { activateAcceptedStudentAccount, getApplicantAuth, loadApplicantApplications, loginApplicantAccount, registerApplicantAccount, resendApplicantAccountVerification, signOutApplicant, verifyApplicantAccount } from './applicant-account-api'
 import { normalizeEmailAddress } from '@/shared/normalizeEmailAddress'
 import { PasswordMatchFeedback } from '@/shared/PasswordMatchFeedback'
 import { clearApiAuth, getApiAuth, signIn } from '@/features/auth/api-auth'
-import { loadStudentApplications, startAdmissionPayment, type AdmissionApplication } from './admissions-api'
+import { loadApplicantAdmissionDocument, loadStudentApplications, startAdmissionPayment, uploadRequestedAdmissionDocument, type AdmissionApplication } from './admissions-api'
 import './applicant-access.css'
 
 function ApplicantLayout({ children, eyebrow = 'APPLICANT PORTAL' }: { children: React.ReactNode; eyebrow?: string }) {
@@ -142,11 +142,78 @@ export function StudentApplicationPage() {
   </section></ApplicantLayout>
 }
 
+function ApplicantApplicationDetails({ application, onUpdated }: { application: AdmissionApplication; onUpdated: (application: AdmissionApplication) => void }) {
+  const [file, setFile] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [preview, setPreview] = useState<{ url: string; fileName: string; contentType: string } | null>(null)
+  const [previewBusy, setPreviewBusy] = useState(false)
+  const [previewError, setPreviewError] = useState('')
+
+  useEffect(() => {
+    if (!preview) return
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setPreview(null) }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => { window.removeEventListener('keydown', closeOnEscape); URL.revokeObjectURL(preview.url) }
+  }, [preview])
+
+  const upload = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!file) { setError('Choose a PDF, JPG, or PNG file to upload.'); return }
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      setError('Choose a PDF, JPG, or PNG file smaller than 10 MB.')
+      return
+    }
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const updated = await uploadRequestedAdmissionDocument(application.id, file)
+      onUpdated(updated)
+      setFile(null)
+      setNotice('Document uploaded. Your application is back under review.')
+      const input = document.getElementById(`requested-document-${application.id}`) as HTMLInputElement | null
+      if (input) input.value = ''
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not upload the requested document.') }
+    finally { setBusy(false) }
+  }
+
+  const openPreview = async () => {
+    setPreviewBusy(true); setPreviewError('')
+    try {
+      const result = await loadApplicantAdmissionDocument(application.id)
+      const url = URL.createObjectURL(result.blob)
+      setPreview({ url, fileName: result.fileName, contentType: result.contentType })
+    } catch (cause) { setPreviewError(cause instanceof Error ? cause.message : 'Could not open the document.') }
+    finally { setPreviewBusy(false) }
+  }
+
+  const detail = (label: string, value: string | undefined) => value ? <div className="applicant-detail-item" key={label}><small>{label}</small><span>{value}</span></div> : null
+  return <div className="applicant-application-details">
+    <div className="applicant-detail-grid">
+      {detail('Application reference', application.id)}{detail('Applicant name', application.name)}{detail('Email address', application.email)}{detail('Phone number', application.phone)}{detail('Programme', application.programme)}{detail('Academic session', application.academicSession)}{detail('Study mode', application.studyMode)}{detail('Previous school', application.previousSchool)}{detail('Entry qualification', application.qualification)}{detail('Application fee', application.feeStatus === 'Pending' ? `${application.currency} ${application.feeAmount.toLocaleString('en-NG')} due` : application.feeStatus === 'Paid' ? 'Paid' : 'No fee required')}
+    </div>
+    <div className="applicant-document-summary">
+      <div><FileText size={17}/><span><b>Supporting document</b><small>{application.supportingDocument?.fileName ?? 'No document uploaded yet'}</small></span></div>
+      {application.supportingDocument && <button type="button" className="button secondary small" disabled={previewBusy} onClick={() => void openPreview()}>{previewBusy ? 'Opening…' : 'Preview document'} <Eye size={14}/></button>}
+    </div>
+    {previewError && <div className="public-form-error" role="alert">{previewError}</div>}
+    {application.status === 'Documents needed' && <form className="applicant-requested-document" onSubmit={(event) => void upload(event)} aria-busy={busy}>
+      <div><b>Admissions needs an additional document</b><p>Upload the requested supporting document as a PDF, JPG, or PNG (maximum 10 MB). If you already uploaded one, this file will replace it.</p></div>
+      <label htmlFor={`requested-document-${application.id}`}>Choose document<input id={`requested-document-${application.id}`} type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setError(''); setNotice('') }}/></label>
+      {file && <small className="applicant-document-selected">Selected: {file.name} ({(file.size / (1024 * 1024)).toFixed(2)} MB)</small>}
+      {error && <div className="public-form-error" role="alert">{error}</div>}{notice && <div className="applicant-verification-notice" role="status">{notice}</div>}
+      <button className="button primary small" type="submit" disabled={busy || !file}>{busy ? 'Uploading document…' : 'Upload requested document'} <Upload size={14}/></button>
+    </form>}
+    {preview && <div className="applicant-preview-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(null) }}><section className="applicant-preview-dialog" role="dialog" aria-modal="true" aria-label={`Preview ${preview.fileName}`}><header><div><b>{preview.fileName}</b><small>Private application document</small></div><div><a className="button secondary small" href={preview.url} download={preview.fileName}>Download <Download size={14}/></a><button className="button secondary small" type="button" aria-label="Close preview" onClick={() => setPreview(null)}><X size={15}/></button></div></header>{preview.contentType === 'application/pdf' ? <iframe title={`Preview of ${preview.fileName}`} src={preview.url}/> : preview.contentType.startsWith('image/') ? <img src={preview.url} alt={`Preview of ${preview.fileName}`}/> : <p>This file type cannot be previewed. Download the file to view it.</p>}</section></div>}
+  </div>
+}
+
 export function ApplicantPortalPage() {
   const [applications, setApplications] = useState<AdmissionApplication[]>([])
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const [payingId, setPayingId] = useState('')
+  const [expandedApplicationId, setExpandedApplicationId] = useState('')
   const [activatingStudent, setActivatingStudent] = useState(false)
   const [signedIn, setSignedIn] = useState(Boolean(getApplicantAuth()))
   const navigate = useNavigate()
@@ -208,6 +275,8 @@ export function ApplicantPortalPage() {
     }
   }
 
+  const updateApplication = (updated: AdmissionApplication) => setApplications((current) => current.map((application) => application.id === updated.id ? updated : application))
+
   if (!signedIn) return <ApplicantLayout><section className="public-message-card"><h1>Sign in to view your applications</h1><p>Your application progress is private to your verified applicant account.</p><Link className="button primary" to="/applicant/login">Applicant sign in <ArrowRight size={15}/></Link></section></ApplicantLayout>
 
   const session = getApplicantAuth()
@@ -225,7 +294,9 @@ export function ApplicantPortalPage() {
           <small>{application.feeStatus === 'Pending' ? 'Fee due: ' + application.currency + ' ' + application.feeAmount.toLocaleString('en-NG') : application.feeStatus === 'Paid' ? 'Fee paid' : 'No application fee'}</small>
           {application.feeStatus === 'Pending' && <button className="button primary small" disabled={payingId !== '' || activatingStudent} onClick={() => void payApplication(application)}>{payingId === application.id ? 'Opening checkout…' : 'Pay fee'} <ArrowRight size={13}/></button>}
           {application.status === 'Accepted' && <button className="button primary small" disabled={activatingStudent || payingId !== ''} onClick={() => void continueToStudentDashboard()}>{activatingStudent ? 'Opening student portal…' : 'Continue to student dashboard'} <ArrowRight size={13}/></button>}
+          <button className="button secondary small" type="button" aria-expanded={expandedApplicationId === application.id} onClick={() => setExpandedApplicationId((current) => current === application.id ? '' : application.id)}>{expandedApplicationId === application.id ? 'Hide application details' : application.status === 'Documents needed' ? 'Review request & upload' : 'View application details'} <ArrowRight size={13}/></button>
         </div>
+        {expandedApplicationId === application.id && <ApplicantApplicationDetails application={application} onUpdated={updateApplication}/>}
       </article>)}
     </div> : <div className="applicant-portal-empty">No applications are linked to this account yet. Start from an admission link shared by your institution.</div>}
   </section></ApplicantLayout>

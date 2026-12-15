@@ -254,10 +254,11 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
     return <button className="academic-actions-trigger" type="button" aria-label={`Actions for ${record.name}`} aria-haspopup="dialog" disabled={saving || loading || Boolean(loadError)} onClick={() => setActionRecord({ kind: recordKind, record })}><Ellipsis size={17}/><span>Actions</span></button>
   }
 
-  function renderProgramme(programme: AcademicProgramme): ReactNode {
+  function renderProgramme(programme: AcademicProgramme, placement?: string): ReactNode {
+    const typeLabel = programme.type === 'Professional' ? `Professional · ${programme.durationValue} ${programme.durationUnit?.toLowerCase() ?? 'weeks'}` : 'Academic programme'
     return <div className="academic-tree-row programme" key={programme.id}>
       <span className="academic-record-icon green"><BookOpen size={15}/></span>
-      <span className="academic-tree-copy"><b>{programme.name}</b><small>{programme.type === 'Professional' ? `Professional · ${programme.durationValue} ${programme.durationUnit?.toLowerCase() ?? 'weeks'}` : 'Academic programme'}</small></span>
+      <span className="academic-tree-copy"><b>{programme.name}</b><small>{placement ? `${placement} · ${typeLabel}` : typeLabel}</small></span>
       {recordActions('programme', programme)}
     </div>
   }
@@ -273,7 +274,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
         <span className="academic-tree-count">{children.length} programmes</span>
         {recordActions('department', department)}
       </div>
-      {children.length > 0 && !collapsed ? <div className="academic-tree-children">{children.map(renderProgramme)}</div> : children.length === 0 ? <div className="academic-tree-empty">No programmes linked to this department yet.</div> : null}
+      {children.length > 0 && !collapsed ? <div className="academic-tree-children">{children.map((programme) => renderProgramme(programme, department.name))}</div> : children.length === 0 ? <div className="academic-tree-empty">No programmes linked to this department yet.</div> : null}
     </section>
   }
 
@@ -296,7 +297,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
       {!collapsed && <div className="academic-tree-children">
         {children.map((child) => renderUnit(child, nextAncestors))}
         {childDepartments.map(renderDepartment)}
-        {childProgrammes.map(renderProgramme)}
+        {childProgrammes.map((programme) => renderProgramme(programme, unit.name))}
         {count === 0 && <div className="academic-tree-empty">No departments or programmes yet.</div>}
       </div>}
     </section>
@@ -370,7 +371,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
       {totalVisible === 0 ? <div className="academic-hierarchy-empty"><Building2 size={22}/><b>{role === 'Class Tutor' ? 'No assigned academic structure' : 'Your academic structure is empty'}</b><span>{role === 'Class Tutor' ? 'Ask an administrator to assign programmes to your profile.' : 'Add an organizational unit, department or programme to get started.'}</span></div> : <div className="academic-hierarchy-tree">
         {rootUnits.map((unit) => renderUnit(unit))}
         {standaloneDepartments.map(renderDepartment)}
-        {standaloneProgrammes.map(renderProgramme)}
+        {standaloneProgrammes.length > 0 && <div className="academic-standalone-programmes"><div className="academic-standalone-heading">Standalone programmes <small>Not assigned to a department or organizational unit</small></div>{standaloneProgrammes.map((programme) => renderProgramme(programme, 'Standalone'))}</div>}
       </div>}
     </section>
 
@@ -381,7 +382,7 @@ export default function AcademicStructurePage({ canManage = true, role }: { canM
       <label className="form-label">{kind === 'unit' ? 'Unit name' : kind === 'department' ? 'Department name' : 'Programme name'}<input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={kind === 'unit' ? 'e.g. Faculty of Science' : kind === 'department' ? 'e.g. Department of Computing' : 'e.g. Computer Science'}/></label>
       {kind === 'unit' && <><label className="form-label">Unit type<input list="academic-unit-types" value={unitType} onChange={(event) => setUnitType(event.target.value)} placeholder="Faculty, College, School…"/><datalist id="academic-unit-types">{['Faculty', 'College', 'School', 'Institute', 'Centre'].map((type) => <option key={type} value={type}/>)}</datalist></label><label className="form-label">Parent unit<select value={parentUnitId} onChange={(event) => setParentUnitId(event.target.value)}><option value="">Top-level unit</option>{unitOptions.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select></label></>}
       {kind === 'department' && <label className="form-label">Organizational unit<select value={unitId} onChange={(event) => setUnitId(event.target.value)}><option value="">Institution-wide department</option>{structure.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select></label>}
-      {kind === 'programme' && <><label className="form-label">Programme type<select value={programmeType} onChange={(event) => setProgrammeType(event.target.value as 'Academic' | 'Professional')}><option>Academic</option><option>Professional</option></select><small>{programmeType === 'Professional' ? 'Short professional programmes are not assigned academic levels.' : 'Academic programmes use standard levels such as 100 Level and 200 Level.'}</small></label>{programmeType === 'Professional' && <div className="academic-programme-duration"><label className="form-label">Programme duration<input type="number" required min="1" max="120" step="1" value={programmeDuration} onChange={(event) => setProgrammeDuration(event.target.value)}/></label><label className="form-label">Duration unit<select value={programmeDurationUnit} onChange={(event) => setProgrammeDurationUnit(event.target.value as 'Weeks' | 'Months')}><option>Weeks</option><option>Months</option></select></label></div>}<label className="form-label">Department<select value={departmentId} onChange={(event) => { setDepartmentId(event.target.value); if (event.target.value) setUnitId('') }}><option value="">No department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label><label className="form-label">Organizational unit<select value={unitId} disabled={Boolean(departmentId)} onChange={(event) => setUnitId(event.target.value)}><option value="">Institution-wide programme</option>{structure.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select>{selectedUnit && <small className="academic-parent-note">This programme will appear under {selectedUnit.name}.</small>}</label></>}
+      {kind === 'programme' && <><label className="form-label">Programme type<select value={programmeType} onChange={(event) => setProgrammeType(event.target.value as 'Academic' | 'Professional')}><option>Academic</option><option>Professional</option></select><small>{programmeType === 'Professional' ? 'Short professional programmes are not assigned academic levels.' : 'Academic programmes use standard levels such as 100 Level and 200 Level.'}</small></label>{programmeType === 'Professional' && <div className="academic-programme-duration"><label className="form-label">Programme duration<input type="number" required min="1" max="120" step="1" value={programmeDuration} onChange={(event) => setProgrammeDuration(event.target.value)}/></label><label className="form-label">Duration unit<select value={programmeDurationUnit} onChange={(event) => setProgrammeDurationUnit(event.target.value as 'Weeks' | 'Months')}><option>Weeks</option><option>Months</option></select></label></div>}<label className="form-label">Department (optional)<select value={departmentId} onChange={(event) => { setDepartmentId(event.target.value); if (event.target.value) setUnitId('') }}><option value="">No department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label><label className="form-label">Organizational unit (optional)<select value={unitId} disabled={Boolean(departmentId)} onChange={(event) => setUnitId(event.target.value)}><option value="">No unit — standalone programme</option>{structure.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.type}</option>)}</select>{departmentId ? <small className="academic-parent-note">This programme will appear under its department.</small> : selectedUnit ? <small className="academic-parent-note">This programme will appear under {selectedUnit.name}.</small> : <small className="academic-parent-note">Leave both optional fields unselected to keep this programme independent.</small>}</label></>}
       <div className="modal-actions"><button className="button secondary" onClick={closeDialog}>Cancel</button><button className="button primary" onClick={() => void saveRecord()} disabled={saving || loading}>{saving ? 'Saving…' : editingId ? 'Save changes' : `Create ${kind === 'unit' ? 'unit' : kind}`}</button></div>
     </section></div>}
   </div>

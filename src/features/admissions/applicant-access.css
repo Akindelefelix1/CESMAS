@@ -53,7 +53,23 @@
 .applicant-application-row b{color:#27344c;font-size:11px}
 .applicant-application-row span,.applicant-application-row small{color:#778196;font-size:8px}
 .applicant-application-row .badge{font-size:8px}
-@media(max-width:560px){.applicant-portal-content{padding:15px 0}.applicant-portal-card{padding:16px 13px}.applicant-portal-heading{flex-direction:column}.applicant-portal-heading>div:last-child{width:100%}.applicant-portal-heading .button{flex:1;justify-content:center}.applicant-application-row{align-items:flex-start;flex-direction:column}.applicant-application-row>div:last-child{align-items:flex-start}}
+.applicant-application-row>.applicant-application-details{flex:0 0 100%;width:100%;display:grid;gap:12px;padding:14px;margin-top:2px;border:1px solid #e6eaf2;border-radius:9px;background:#fbfcff}
+.applicant-application-row>div:last-child:has(+.applicant-application-details){align-items:flex-end}
+.applicant-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
+.applicant-detail-item{display:flex;flex-direction:column;gap:3px;min-width:0}
+.applicant-detail-item small,.applicant-document-summary small{color:#778196;font-size:8px}
+.applicant-detail-item span{color:#28344a;font-size:10px;overflow-wrap:anywhere}
+.applicant-document-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid #e7ebf3;border-radius:7px;background:#fff}
+.applicant-document-summary>div{display:flex;align-items:center;gap:8px;color:#4968cf}.applicant-document-summary span{display:flex;flex-direction:column;gap:3px}.applicant-document-summary b{color:#28344a;font-size:9px}
+.applicant-requested-document{display:grid;gap:9px;padding:12px;border:1px solid #f0ddb8;border-radius:8px;background:#fffaf0}
+.applicant-requested-document>div:first-child b{color:#6f5224;font-size:10px}.applicant-requested-document p{margin:4px 0 0;color:#806f51;font-size:9px;line-height:1.5}
+.applicant-requested-document label{display:grid;gap:6px;color:#4d586e;font-size:9px;font-weight:600}
+.applicant-requested-document input[type=file]{width:100%;padding:9px;border:1px dashed #cbd5e1;border-radius:7px;background:#fff;color:#263248;font-size:9px}
+.applicant-requested-document .button{justify-self:start}
+.applicant-preview-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:#17203399}
+.applicant-preview-dialog{width:min(900px,100%);height:min(760px,calc(100vh - 40px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e7f0;border-radius:10px;background:#fff;box-shadow:0 20px 70px #10182755}
+.applicant-preview-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-bottom:1px solid #e8ebf2}.applicant-preview-dialog header>div:first-child{display:grid;gap:3px;min-width:0}.applicant-preview-dialog header b{overflow:hidden;color:#27344c;font-size:10px;text-overflow:ellipsis;white-space:nowrap}.applicant-preview-dialog header small{color:#778196;font-size:8px}.applicant-preview-dialog header>div:last-child{display:flex;gap:6px;flex:none}.applicant-preview-dialog iframe{width:100%;flex:1;border:0;background:#f4f6fa}.applicant-preview-dialog>img{max-width:100%;max-height:100%;margin:auto;object-fit:contain}.applicant-preview-dialog>p{margin:auto;color:#778196;font-size:10px}
+@media(max-width:560px){.applicant-portal-content{padding:15px 0}.applicant-portal-card{padding:16px 13px}.applicant-portal-heading{flex-direction:column}.applicant-portal-heading>div:last-child{width:100%}.applicant-portal-heading .button{flex:1;justify-content:center}.applicant-application-row{align-items:flex-start;flex-direction:column}.applicant-application-row>div:last-child{align-items:flex-start}.applicant-detail-grid{grid-template-columns:1fr}.applicant-application-row>.applicant-application-details{flex-basis:auto}.applicant-document-summary{align-items:flex-start;flex-direction:column}}
 .public-form-card input,.public-form-card select,.applicant-login-card input{width:100%;height:36px;min-width:0;padding:0 10px;border:1px solid #dfe4ed;border-radius:6px;background:#fff;color:#263248;font-size:10px}
 .public-form-card input:focus,.public-form-card select:focus,.applicant-login-card input:focus{border-color:#7e96ed;outline:3px solid #e7edff}
 .public-form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}

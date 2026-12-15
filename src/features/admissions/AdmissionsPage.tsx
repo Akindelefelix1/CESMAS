@@ -45,8 +45,10 @@ export default function AdmissionsPage() {
   const [availableStudyModes, setAvailableStudyModes] = useState<StudyMode[]>(['On-site'])
   const [requiredFields, setRequiredFields] = useState<ApplicantField[]>([])
   const navigate = useNavigate()
-  const currentAcademicYear = Number(new Intl.DateTimeFormat('en-NG', { timeZone: 'Africa/Lagos', year: 'numeric' }).format(new Date()))
-  const academicSessions = Array.from({ length: 6 }, (_, index) => `${currentAcademicYear + index}/${currentAcademicYear + index + 1}`)
+  const [academicSessions] = useState(() => {
+    const currentAcademicYear = Number(new Intl.DateTimeFormat('en-NG', { timeZone: 'Africa/Lagos', year: 'numeric' }).format(new Date()))
+    return Array.from({ length: 6 }, (_, index) => `${currentAcademicYear + index}/${currentAcademicYear + index + 1}`)
+  })
   const cycleDialogRef = useDialogAccessibility(cycleDialogOpen, () => setCycleDialogOpen(false))
   const cycleActionDialogRef = useDialogAccessibility(actionCycle !== null, () => setActionCycle(null))
 
